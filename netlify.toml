@@ -1,0 +1,17 @@
+# Netlify の設定（内部設計書「システム構成」）
+[build]
+  command = "npm run build"
+  publish = "dist"
+  functions = "netlify/functions"
+
+[build.environment]
+  NODE_VERSION = "22"
+
+[functions]
+  node_bundler = "esbuild"
+
+# netlify dev：画面（Vite）と Functions を一緒に動かす（http://localhost:8888）
+[dev]
+  command = "npm run dev"
+  targetPort = 5173
+  port = 8888

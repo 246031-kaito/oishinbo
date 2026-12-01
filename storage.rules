@@ -1,0 +1,9 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    // 内部設計書「権限マトリクス」の Storage を見て書く。書き終わるまでは、すべて断る
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}
