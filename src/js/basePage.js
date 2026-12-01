@@ -91,7 +91,8 @@ export default class BasePage {
    * イベントを登録する（解除も自動）
    * @param {string} selector
    * @param {string} type
-   * @param {Function} handler
+   * @param {Function} handler handler(e, el) の形で呼ぶ。e：イベント、el：selector に合った要素（押された部品）。
+   *   各画面の bind() は「(e, el) => …」で書いているので、この形を守る（docs/画面の書き方.md の 4.）
    * @protected
    * 処理内容詳細：内部設計書 Ver.1.9「C08 basePage.js」
    */

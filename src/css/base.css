@@ -1,1 +1,213 @@
-/* 色・文字（外部設計書の色・文字の決まりを書く） */
+/* =====================================================================
+   base.css：色・文字・余白の決まり（すべての画面で使う）
+   外部設計書 Ver.1.1 の画面の画像から色を取った。
+   色や大きさを変えるときは、ここの「--〇〇」だけを変える（画面ごとに色を書かない）。
+   ===================================================================== */
+
+:root {
+  /* ---- 色 ---- */
+  --color-bg: #f8f6f1;            /* 画面の背景（クリーム色） */
+  --color-surface: #ffffff;       /* カード・サイドメニュー */
+  --color-border: #e5ebe7;        /* カードの枠線 */
+  --color-line: #eef1ef;          /* 区切り線・グラフの下地 */
+
+  --color-text: #1f3a30;          /* ふつうの文字 */
+  --color-text-sub: #6b7a73;      /* 説明・日付などの薄い文字 */
+
+  --color-primary: #256c50;       /* メインの緑（ボタン・ロゴ） */
+  --color-primary-dark: #1d5a42;  /* 緑の文字（選んでいるメニュー） */
+  --color-primary-light: #e7f2eb; /* うすい緑（選んでいるメニューの背景・タグ） */
+  --color-primary-border: #9cc7ae;/* 選んでいるカードの枠線 */
+
+  --color-accent: #e08a3c;        /* オレンジ（目立たせたい枠） */
+  --color-accent-dark: #a85a14;   /* オレンジの文字 */
+  --color-accent-light: #fdeedd;  /* うすいオレンジ */
+
+  --color-plan-quick: #cd7b53;    /* 案「時短」 */
+  --color-plan-save: #4f7b8f;     /* 案「節約」 */
+  --color-plan-health: #256c50;   /* 案「栄養しっかり」 */
+
+  --color-danger: #c4473a;        /* エラー（E のメッセージ） */
+  --color-danger-light: #fdeeec;  /* エラー・未入力の注意の背景 */
+  --color-warn: #a85a14;          /* 注意（W のメッセージ） */
+  --color-warn-light: #fdeedd;
+  --color-info: #245a45;          /* お知らせ（I のメッセージ） */
+  --color-info-light: #eef6f1;
+
+  /* ---- 文字 ---- */
+  --font: "Noto Sans JP", "Hiragino Sans", "Yu Gothic UI", "Meiryo", sans-serif;
+  --font-size-xs: 12px;
+  --font-size-sm: 13px;
+  --font-size: 15px;              /* ふつうの文字 */
+  --font-size-lg: 18px;
+  --font-size-xl: 22px;
+  --font-size-title: 28px;        /* 画面の題名 */
+
+  /* ---- 余白・角丸・影 ---- */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --radius-sm: 8px;
+  --radius: 12px;
+  --radius-lg: 16px;
+  --radius-pill: 999px;
+  --shadow: 0 1px 2px rgba(31, 58, 48, 0.06);
+  --shadow-pop: 0 8px 24px rgba(31, 58, 48, 0.16);
+
+  /* ---- 大きさ ---- */
+  --side-nav-width: 204px;        /* 外部設計書：サイドメニューの幅 */
+  --header-height: 64px;
+  --bottom-nav-height: 64px;      /* スマホの下のメニュー */
+}
+
+/* ---- ブラウザごとの違いをそろえる ---- */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: var(--font);
+  font-size: var(--font-size);
+  line-height: 1.7;
+  color: var(--color-text);
+  background: var(--color-bg);
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3,
+h4,
+p,
+ul,
+ol,
+figure {
+  margin: 0;
+}
+
+h1 {
+  font-size: var(--font-size-title);
+  line-height: 1.3;
+}
+
+h2 {
+  font-size: var(--font-size-xl);
+  line-height: 1.4;
+}
+
+h3 {
+  font-size: var(--font-size-lg);
+  line-height: 1.4;
+}
+
+a {
+  color: var(--color-primary);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+a:hover {
+  text-decoration: underline;
+}
+
+img {
+  max-width: 100%;
+  display: block;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+/* hidden 属性を付けたものは必ず隠す */
+[hidden] {
+  display: none !important;
+}
+
+/* ---- よく使う並べ方（どの画面でも使える） ---- */
+.stack {               /* 縦に並べて、間をあける */
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.stack-sm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.row {                 /* 横に並べる */
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.row-between {         /* 横に並べて、左右の端に寄せる */
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.grid-2 {              /* 2列（スマホでは1列） */
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+
+.grid-3 {              /* 3列（スマホでは1列） */
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+
+@media (max-width: 767px) {
+  .grid-2,
+  .grid-3 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ---- 文字の見た目 ---- */
+.muted {               /* 薄い文字（日付・説明） */
+  color: var(--color-text-sub);
+  font-size: var(--font-size-sm);
+}
+
+.eyebrow {             /* 見出しの上の小さい英字（例：WELCOME BACK） */
+  color: var(--color-primary);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.text-center {
+  text-align: center;
+}
+
+.text-right {
+  text-align: right;
+}
+
+.bold {
+  font-weight: 700;
+}
