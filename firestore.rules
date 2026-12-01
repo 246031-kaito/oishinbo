@@ -1,0 +1,9 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 内部設計書「権限マトリクス」を見て書く。書き終わるまでは、すべて断る
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
