@@ -1,4 +1,28 @@
 {
-  "indexes": [],
-  "fieldOverrides": []
+  "indexes": [
+    { "collectionGroup": "meals", "queryScope": "COLLECTION", "fields": [
+      { "fieldPath": "memberId", "order": "ASCENDING" }, { "fieldPath": "date", "order": "ASCENDING" } ] },
+    { "collectionGroup": "scores", "queryScope": "COLLECTION", "fields": [
+      { "fieldPath": "memberId", "order": "ASCENDING" }, { "fieldPath": "date", "order": "ASCENDING" } ] },
+    { "collectionGroup": "scores", "queryScope": "COLLECTION", "fields": [
+      { "fieldPath": "dirty", "order": "ASCENDING" }, { "fieldPath": "date", "order": "ASCENDING" } ] },
+    { "collectionGroup": "recipes", "queryScope": "COLLECTION", "fields": [
+      { "fieldPath": "authorUid", "order": "ASCENDING" }, { "fieldPath": "draft", "order": "ASCENDING" }, { "fieldPath": "updatedAt", "order": "DESCENDING" } ] },
+    { "collectionGroup": "recipes", "queryScope": "COLLECTION", "fields": [
+      { "fieldPath": "deleted", "order": "ASCENDING" }, { "fieldPath": "deletedAt", "order": "ASCENDING" } ] },
+    { "collectionGroup": "comments", "queryScope": "COLLECTION", "fields": [
+      { "fieldPath": "hidden", "order": "ASCENDING" }, { "fieldPath": "createdAt", "order": "DESCENDING" } ] },
+    { "collectionGroup": "reports", "queryScope": "COLLECTION", "fields": [
+      { "fieldPath": "status", "order": "ASCENDING" }, { "fieldPath": "createdAt", "order": "DESCENDING" } ] },
+    { "collectionGroup": "invites", "queryScope": "COLLECTION", "fields": [
+      { "fieldPath": "householdId", "order": "ASCENDING" }, { "fieldPath": "memberId", "order": "ASCENDING" }, { "fieldPath": "usedAt", "order": "ASCENDING" } ] }
+  ],
+  "fieldOverrides": [
+    { "collectionGroup": "meals", "fieldPath": "pending", "indexes": [
+      { "order": "ASCENDING", "queryScope": "COLLECTION" }, { "order": "DESCENDING", "queryScope": "COLLECTION" },
+      { "order": "ASCENDING", "queryScope": "COLLECTION_GROUP" } ] },
+    { "collectionGroup": "notices", "fieldPath": "createdAt", "indexes": [
+      { "order": "ASCENDING", "queryScope": "COLLECTION" }, { "order": "DESCENDING", "queryScope": "COLLECTION" },
+      { "order": "ASCENDING", "queryScope": "COLLECTION_GROUP" } ] }
+  ]
 }
