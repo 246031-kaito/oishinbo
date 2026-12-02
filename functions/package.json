@@ -1,0 +1,16 @@
+{
+  "name": "oishinbo-functions",
+  "private": true,
+  "description": "おいしん坊の API と定期処理（Cloud Functions for Firebase）",
+  "type": "module",
+  "main": "index.js",
+  "engines": {
+    "node": "22"
+  },
+  "dependencies": {
+    "@google/genai": "^3.6.1",
+    "firebase-admin": "^14.5.1",
+    "firebase-functions": "^7.4.0",
+    "oishinbo": "file:.."
+  }
+}

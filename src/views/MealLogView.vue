@@ -1,0 +1,215 @@
+<!--
+  P12 MealLogView.vue — 食事記録
+  外部設計書 Ver.1.1「09_食事記録画面設計書」（画面ID：MEAL_LOG）・URL：#/meal-log
+  内部設計書 Ver.1.12「P12」
+
+  処理概要：家族の記録を表で確認し、修正・削除する。かんたん記録では、品名の入力、だれの・どの食事、外食、いつものメニューを選ぶだけで記録できる。日付の横の📅でカレンダーを開き、別の日にすぐ移動できる。（外部設計書：09 食事記録画面）
+  呼ぶ API：F06 recordMeal.js
+
+  書き方：「Vue の画面の書き方」ガイド。見本は views/LoginView.vue（P01）
+  ・<template> の HTML は外部設計書の項目を見本として並べてある。{{ }} でデータを出し、@click でボタンと関数をつなぐ
+  ・関数の中の「// 1.」「// 2.」は内部設計書の処理の順番。メッセージ ID は外部設計書 Ver.1.1 の番号にしてある
+  ・TODO のところを書く
+-->
+<script setup>
+// ---- 使う部品を読み込む（import）
+import { ref, reactive, onMounted } from 'vue';
+import { usePage } from '@/composables/usePage.js';          // 画面の共通処理（メッセージ・エラー・API・画面の移動）
+import { store } from '@/services/appStore.js';            // ログイン中の人・世帯・家族（store.isHost など）
+import PublicData from '@/services/publicData.js';          // 公開データ（食品など）
+import CalendarPopup from '@/components/CalendarPopup.vue'; // カレンダー
+import * as dateJst from '@shared/dateJst.js';              // 計算（画面とサーバーで同じもの）
+import FormField from '@/components/FormField.vue';         // 入力欄の枠（見出し・エラー）
+// Firestore を直接読むときは、次の2行の // を外して、使う関数を { } に書く（ガイドの「Firestore を読む」）
+// import { db } from '@/services/firebaseClient.js';
+// import { doc, collection, query, where, orderBy, getDoc, getDocs } from 'firebase/firestore';
+
+// usePage() で使えるもの：message・messageType・errors・busy・showError・showInfo・clearMessage・setErrors・toast・confirm・submit・call・watchFirestore・go・params（使うものを { } に足す）
+const { message, messageType, errors, submit } = usePage();
+
+// ---- 画面のデータ（ここを変えると、画面の表示も自動で変わる）
+/** 入力欄の値。テンプレートの v-model で入力欄とつながる */
+const form = reactive({
+  itemNameField: '', // 品名で入力（AIが栄養を推定）  例：鮭おにぎりと豚汁
+  whoSelect: '', // だれの（ママ）
+  mealSelect: '', // どの食事（朝食）
+  eatOutSelect: '', // 外食・コンビニ（選ぶだけ）：定食
+  favoriteSelect: '', // いつものメニュー：朝の和食セット
+});
+
+/** yyyy-MM-dd（初期値：今日） @type {string} */
+const date = ref(null);
+
+/** その日の記録 @type {Array<Object>} */
+const meals = ref([]);
+
+/** calendar @type {CalendarPopup} */
+const calendar = ref(null);
+
+/** 家族の今日の記録 に並べるデータ（今は見本が1つだけ入っている）。表示するデータ：meals[] */
+const familyLogTableList = ref(['家族の今日の記録（見本）']);
+
+// ---- 画面を開いたときの処理
+onMounted(async () => {
+  // 1. watchFirestore(meals where date == date) で meals を最新にする。
+  // 2. 家族×朝食・昼食・夕食の表と「あと◯つ」を作る。
+  // TODO ここで画面に出すデータを読む（読んだら ref の .value に入れると、表示が変わる）
+});
+
+// ---- ボタンを押したときの動き（関数）
+/**
+ * 日付を変える
+ * @param {number | HTMLElement} diff
+ */
+function onDateNav(diff) {
+  // 1. ‹ › は1日ずつ動かす（未来には行けない）。
+  // 2. 📅 は new CalendarPopup({ mode: "day", value: date, min: 使い始めた日, max: 今日, 
+  //    onSelect, loadMarks }).open(ボタン)。
+  // 3. loadMarks は、その月の meals を日ごとに数え、家族×3食がそろった日を done、足りない日を missing にする。記録がない月は 
+  //    09.I02。
+  // 4. 選んだ日を date にして load() し直す。
+  // TODO ここに書く
+}
+
+/**
+ * 日付を変える
+ * @param {number | HTMLElement} diff
+ */
+function onCalendar(diff) {
+  // 1. ‹ › は1日ずつ動かす（未来には行けない）。
+  // 2. 📅 は new CalendarPopup({ mode: "day", value: date, min: 使い始めた日, max: 今日, 
+  //    onSelect, loadMarks }).open(ボタン)。
+  // 3. loadMarks は、その月の meals を日ごとに数え、家族×3食がそろった日を done、足りない日を missing にする。記録がない月は 
+  //    09.I02。
+  // 4. 選んだ日を date にして load() し直す。
+  // TODO ここに書く
+}
+
+/**
+ * 表のセルを押す
+ * @param {string} mealId
+ */
+function onCell(mealId) {
+  // 1. ファミリーが他の家族の記録を押したら 09.E03。
+  // 2. 修正する・削除する（confirm 09.W02）・給食の取り消しのメニューを出す。
+  // TODO ここに書く
+}
+
+/**
+ * かんたん記録
+ * @param {"name" | "eatOut" | "favorite" | "same"} kind
+ */
+async function onQuick(kind) {
+  // 1. だれの・どの食事の初期値は自分・時刻から判定。
+  // 2. 品名のときは必須・50文字（09.E01）。
+  // 3. submit("recordMeal", { action: "estimate" | "quick" | "favorite" | "same", 
+  //    … })。
+  // 4. AIで推定できなかったら 09.W01（後で計算）、成功は 09.I01。
+
+  // ▼ サーバーの API「recordMeal」を呼ぶ（送る項目は内部設計書「API入出力項目」の recordMeal）
+  //   submit は受付番号を付けて送り、時間切れでも二重に処理されない。失敗したらメッセージを出して null を返す
+  const result = await submit('recordMeal', {
+    action: 'estimate',  // ほかに "quick" ・ "favorite" ・ "same"
+    // …（ほかの項目）: ,  ← 送る値を入れる
+  });
+  if (!result) return; // 失敗したとき（メッセージはもう出ている）
+  // TODO 成功したとき：result を使って画面のデータを変える
+}
+</script>
+
+<template>
+  <div class="page">
+    <header class="page-header">
+      <div>
+        <!-- No.1 pageTitle：食事記録  日付を下に表示  表示するデータ：date -->
+        <h1 class="page-title">食事記録</h1>
+        <!-- 題名の下の説明・日付をここに書く。例：<p class="page-lead">{{ today }}</p> -->
+      </div>
+    </header>
+    <!-- 画面上部のメッセージ（message が空のときは出ない） -->
+    <p v-if="message" :class="['message', `message--${messageType}`]">{{ message }}</p>
+    <section class="card stack">
+      <!-- No.2 dateNav：‹ ›  前後の日 -->
+      <button type="button" class="btn btn-outline" @click="onDateNav($event.currentTarget)">‹ ›</button>
+
+      <!-- No.3 calendarButton：📅（カレンダー）  日付の横。押すとカレンダーを開く -->
+      <button type="button" class="btn btn-outline" @click="onCalendar($event.currentTarget)">📅（カレンダー）</button>
+
+      <!-- No.4 progressLabel：あと3つ  家族×3食のうち、まだ記録していない数  表示するデータ：meals -->
+      <p class="muted">あと3つ</p>
+
+      <!-- No.5 familyLogTable：家族の今日の記録  家族×朝食・昼食・夕食。未入力は赤  表示するデータ：meals[] -->
+      <!-- ↓ くり返し：familyLogTableList の数だけ並べる（v-for）。row が1件分、index が番号（0 から） -->
+      <div class="list">
+        <div v-for="(row, index) in familyLogTableList" :key="index" class="list-row">{{ row }}</div>
+      </div>
+
+      <!-- No.6 recordTags：推定値・ざっくり・自動・後で計算  記録の種類の印。下に印の意味を表示  表示するデータ：meal.kind, meal.estimated -->
+      <p class="muted">推定値・ざっくり・自動・後で計算</p>
+
+      <!-- No.7 cellMenu：修正する・削除する  表のセルを押すと開く -->
+      <!-- TODO mealId に渡す値を入れる -->
+      <button type="button" class="btn btn-outline" @click="onCell(null)">修正する・削除する</button>
+
+      <!-- No.8 addLogButton：記録  表の空いたマス。押すと、かんたん記録にその人と食事が入る -->
+      <!-- TODO 「記録」を押したときの動き（@click）を書く -->
+      <button type="button" class="btn btn-outline">記録</button>
+
+      <!-- No.9 dinnerNote：✦ 夕食は、ホストがレシピの「作った！」を押すと、食べた家族全員の分がまとめて入ります -->
+      <p class="muted">✦ 夕食は、ホストがレシピの「作った！」を押すと、食べた家族全員の分がまとめて入ります</p>
+
+      <!-- No.10 itemNameField：品名で入力（AIが栄養を推定）  例：鮭おにぎりと豚汁  AIで推定  必須／1〜50文字／外食の種類・いつものメニュー・前回と同じのときは不要 -->
+      <FormField label="品名で入力（AIが栄養を推定）  例：鮭おにぎりと豚汁" for-id="itemNameField" :error="errors.itemNameField">
+        <input id="itemNameField" v-model="form.itemNameField" class="input" maxlength="50">
+      </FormField>
+
+      <!-- No.11 whoSelect：だれの（ママ）  プルダウン。ファミリーは自分のみ -->
+      <FormField label="だれの（ママ）" for-id="whoSelect" :error="errors.whoSelect">
+        <select id="whoSelect" v-model="form.whoSelect" class="input">
+          <option value="">選んでください</option>
+          <!-- 選択肢を書く：<option value="値">表示</option> -->
+        </select>
+      </FormField>
+
+      <!-- No.12 mealSelect：どの食事（朝食）  プルダウン（朝食・昼食・夕食・間食） -->
+      <FormField label="どの食事（朝食）" for-id="mealSelect" :error="errors.mealSelect">
+        <select id="mealSelect" v-model="form.mealSelect" class="input">
+          <option value="">選んでください</option>
+          <option value="朝食">朝食</option>
+          <option value="昼食">昼食</option>
+          <option value="夕食">夕食</option>
+          <option value="間食">間食</option>
+        </select>
+      </FormField>
+
+      <!-- No.13 eatOutSelect：外食・コンビニ（選ぶだけ）：定食  プルダウン（定食・麺類・丼もの・パン・お弁当・その他）。平均値で記録 -->
+      <FormField label="外食・コンビニ（選ぶだけ）：定食" for-id="eatOutSelect" :error="errors.eatOutSelect">
+        <select id="eatOutSelect" v-model="form.eatOutSelect" class="input">
+          <option value="">選んでください</option>
+          <option value="定食">定食</option>
+          <option value="麺類">麺類</option>
+          <option value="丼もの">丼もの</option>
+          <option value="パン">パン</option>
+          <option value="お弁当">お弁当</option>
+          <option value="その他">その他</option>
+        </select>
+      </FormField>
+
+      <!-- No.14 favoriteSelect：いつものメニュー：朝の和食セット  プルダウン -->
+      <FormField label="いつものメニュー：朝の和食セット" for-id="favoriteSelect" :error="errors.favoriteSelect">
+        <select id="favoriteSelect" v-model="form.favoriteSelect" class="input">
+          <option value="">選んでください</option>
+          <!-- 選択肢を書く：<option value="値">表示</option> -->
+        </select>
+      </FormField>
+
+      <!-- No.15 sameAsLastButton：↺ 前回と同じ（パスタ）  同じ人・同じ食事の前回の内容で記録する -->
+      <!-- TODO 「↺ 前回と同じ（パスタ）」を押したときの動き（@click）を書く -->
+      <button type="button" class="btn btn-outline">↺ 前回と同じ（パスタ）</button>
+
+      <!-- No.16 saveLogButton：記録する -->
+      <!-- TODO 「記録する」を押したときの動き（@click）を書く -->
+      <button type="button" class="btn btn-primary">記録する</button>
+    </section>
+  </div>
+</template>
