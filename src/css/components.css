@@ -235,6 +235,12 @@ textarea.input {
   left: 23px;
 }
 
+.checkbox input.toggle {       /* <label class="checkbox"> の中でもスイッチの大きさにする */
+  flex: none;
+  width: 44px;
+  height: 24px;
+}
+
 /* ---------------------------------------------------------------- タブ */
 .tabs {
   display: flex;
@@ -459,6 +465,23 @@ textarea.input {
   margin: 0;
 }
 
+/* 「または」の区切り（線の間に文字）：<p class="or-divider">または</p> */
+.or-divider {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin: 0;
+  color: var(--color-text-sub);
+  font-size: var(--font-size-sm);
+}
+
+.or-divider::before,
+.or-divider::after {
+  content: "";
+  flex: 1;
+  border-top: 1px solid var(--color-border);
+}
+
 /* ---------------------------------------------------------------- ダイアログ・シート・トースト（C15 dialog.js が使う） */
 .dialog {
   width: min(480px, 92vw);
@@ -517,4 +540,95 @@ textarea.input {
 .stack > .btn:not(.btn-block),
 .stack-sm > .btn:not(.btn-block) {
   align-self: flex-start;
+}
+
+/* ---------------------------------------------------------------- Vue にしたときに足したもの（内部設計書 Ver.1.12） */
+dialog:not([open]) {           /* 閉じているダイアログは出さない（class="stack" などで display を上書きしても） */
+  display: none;
+}
+
+.field.has-error .input {      /* FormField の error があるとき、入力欄を赤い枠にする */
+  border-color: var(--color-danger);
+}
+
+.dialog__actions {             /* ダイアログの下のボタン（右寄せ） */
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+/* カレンダー（C13 CalendarPopup.vue） */
+.calendar {
+  position: absolute;
+  z-index: 30;
+  width: 300px;
+  box-shadow: var(--shadow-pop);
+}
+
+.calendar__grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 2px;
+  text-align: center;
+}
+
+.calendar__grid--month {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.calendar__week {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-sub);
+}
+
+.calendar__day {
+  position: relative;
+  min-height: 34px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  cursor: pointer;
+}
+
+.calendar__day:disabled {
+  color: var(--color-border);
+  cursor: default;
+}
+
+.calendar__day.is-today {
+  font-weight: 700;
+  color: var(--color-primary-dark);
+}
+
+.calendar__day.is-selected {
+  background: var(--color-primary);
+  color: #ffffff;
+}
+
+.calendar__day.has-done::after,
+.calendar__day.has-missing::after {    /* 記録がある日は緑、未入力がある日は赤の点 */
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: 3px;
+  width: 5px;
+  height: 5px;
+  margin-left: -2.5px;
+  border-radius: 50%;
+  background: var(--color-primary);
+}
+
+.calendar__day.has-missing::after {
+  background: var(--color-danger);
+}
+
+@media (max-width: 767px) {
+  .calendar {                  /* スマホは画面下のシート */
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: auto;
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  }
 }

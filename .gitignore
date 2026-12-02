@@ -1,27 +1,18 @@
-# Logs
-logs
-*.log
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-pnpm-debug.log*
-lerna-debug.log*
-
-node_modules
-dist
-dist-ssr
-*.local
-
-# Editor directories and files
-.vscode/*
-!.vscode/extensions.json
-.idea
-.DS_Store
-*.suo
-*.ntvs*
-*.njsproj
-*.sln
-*.sw?
+node_modules/
+dist/
+# 画面の設定（Firebase の設定値）。コミットしない（見本は .env.example）
 .env
-.netlify/
+.env.local
+# functions/.env は秘密でない設定（モデル名など）なのでコミットする。キーは書かない
+!functions/.env
+# Firebase
+.firebase/
 firebase-debug.log
+firestore-debug.log
+ui-debug.log
+seed/
+functions/node_modules/
+# 秘密の値（エミュレーター用の Gemini のキー）。絶対にコミットしない
+functions/.secret.local
+# サービスアカウントの鍵（9. 管理者を決める）。万一フォルダに置いてもコミットしない
+*-firebase-adminsdk-*.json

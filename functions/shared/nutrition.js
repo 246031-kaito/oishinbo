@@ -1,0 +1,108 @@
+/**
+ * K02 nutrition.js — 栄養の計算
+ * 内部設計書 Ver.1.12「K02 nutrition.js」のひな形。中身はシートの「処理内容詳細」を見て書く。
+ *
+ * 処理概要：栄養素の計算をまとめる。レシピの1人前の栄養素 × 食べた量の倍率で食事ごとの栄養を出し、1日の合計を目標で割って割合（％）・スコアにする。献立や入れ替えの「補完度」もここで計算する。
+ *
+ * 使われているシート：P08 SwapView.vue、P09 RecipesView.vue、P13 NutritionView.vue、L05 menuEngine.js、F06 recordMeal.js、F07 saveRecipe.js、F10 dailyBatch.js、F11 monthlyHealth.js
+ * 実行環境：ブラウザと Cloud Functions の両方（同じファイルを読み込む。画面からは import … from "@shared/〇〇.js" で読む）
+ */
+
+/**
+ * 8項目
+ * @type {Array<string>}
+ * 初期値：["energy","protein","fat","carbs","fiber","calcium","iron","salt"]（実装するときに入れる）
+ */
+let NUTRIENTS = [];
+
+/**
+ * ちょうどよい範囲（％）。食塩は上限だけ見る
+ * @type {Object}
+ * 初期値：{ low: 80, high: 120 }（実装するときに入れる）
+ */
+let RANGE = {};
+
+/**
+ * 未記録の食事を補うときの割合
+ * @type {Object}
+ * 初期値：{ breakfast: 0.25, lunch: 0.35, dinner: 0.4 }（実装するときに入れる）
+ */
+let MEAL_SHARE = {};
+
+/**
+ * 量に合わせる
+ * @param {Object} per1 （1人前の栄養素）
+ * @param {number} ratio
+ * @returns {Object}
+ * 処理内容詳細：内部設計書 Ver.1.12「K02 nutrition.js」
+ */
+function scale(per1, ratio) {
+  throw new Error('未実装：scale');
+}
+
+/**
+ * 1日の合計
+ * @param {Array<Object>} meals
+ * @returns {Object}
+ * 処理内容詳細：内部設計書 Ver.1.12「K02 nutrition.js」
+ */
+function sumDay(meals) {
+  throw new Error('未実装：sumDay');
+}
+
+/**
+ * 目標に対する割合
+ * @param {Object} sum
+ * @param {Object} target
+ * @returns {Object}
+ * 処理内容詳細：内部設計書 Ver.1.12「K02 nutrition.js」
+ */
+function ratios(sum, target) {
+  throw new Error('未実装：ratios');
+}
+
+/**
+ * 過不足の判定
+ * @param {string} key
+ * @param {number} ratio
+ * @returns {"low" | "ok" | "high"}
+ * 処理内容詳細：内部設計書 Ver.1.12「K02 nutrition.js」
+ */
+function judge(key, ratio) {
+  throw new Error('未実装：judge');
+}
+
+/**
+ * スコア（100点）
+ * @param {Object} ratios
+ * @returns {number}
+ * 処理内容詳細：内部設計書 Ver.1.12「K02 nutrition.js」
+ */
+function score(ratios) {
+  throw new Error('未実装：score');
+}
+
+/**
+ * 未記録の1食を補う
+ * @param {Object} sum
+ * @param {Array<string>} missingMeals
+ * @param {Object} target
+ * @returns {{ sum, provisional }}
+ * 処理内容詳細：内部設計書 Ver.1.12「K02 nutrition.js」
+ */
+function fillMissing(sum, missingMeals, target) {
+  throw new Error('未実装：fillMissing');
+}
+
+/**
+ * 補完度（％）
+ * @param {Object} per1
+ * @param {Object} lacking （不足量）
+ * @returns {number}
+ * 処理内容詳細：内部設計書 Ver.1.12「K02 nutrition.js」
+ */
+function coverage(per1, lacking) {
+  throw new Error('未実装：coverage');
+}
+
+export { NUTRIENTS, scale, sumDay, ratios, judge, score, coverage, fillMissing };
