@@ -1,9 +1,52 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // 内部設計書「権限マトリクス」を見て書く。書き終わるまでは、すべて断る
-    match /{document=**} {
-      allow read, write: if false;
+    function signedIn() { return request.auth != null; }
+    function me() { return get(/databases/$(database)/documents/users/$(request.auth.uid)).data; }
+    function house(hid) { return get(/databases/$(database)/documents/households/$(hid)).data; }
+    function inHousehold(hid) { return signedIn() && me().householdId == hid; }
+    function isHost(hid) { return inHousehold(hid) && house(hid).hostUid == request.auth.uid; }
+    function notDeleting(hid) { return house(hid).get('deleting', null) == null; }
+    function isAdmin() { return signedIn() && request.auth.token.admin == true; }
+    function onlyChanges(keys) { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys); }
+
+    // 6.1 users：本人だけ。householdId は API だけが書く
+    match /users/{uid} {
+      allow read: if signedIn() && request.auth.uid == uid;
+      allow update: if signedIn() && request.auth.uid == uid && onlyChanges(['settings', 'searchHistory']);
+      match /favorites/{recipeId} {
+        allow read, write: if signedIn() && request.auth.uid == uid;
+      }
     }
+
+    // 6.1 households：世帯の人が読む。書けるのはホストの settings と、本人の既読だけ
+    match /households/{hid} {
+      allow read: if inHousehold(hid);
+      allow update: if isHost(hid) && notDeleting(hid) && onlyChanges(['settings']);
+      match /{sub=**} {
+        allow read: if inHousehold(hid);
+      }
+      match /notices/{id} {
+        allow update: if inHousehold(hid) && notDeleting(hid) && onlyChanges(['readBy'])
+          && request.resource.data.readBy.size() == resource.data.readBy.size() + 1
+          && request.resource.data.readBy.toSet().difference(resource.data.readBy.toSet()).hasOnly([request.auth.uid]);
+      }
+    }
+
+    // 6.1 recipes：公開で隠していないもの・自分の世帯のもの・自分の下書き。書くのは API だけ
+    match /recipes/{id} {
+      allow read: if signedIn() && (
+        (resource.data.visibility == 'public' && resource.data.get('hidden', false) == false && resource.data.get('deleted', false) == false)
+        || resource.data.authorUid == request.auth.uid
+        || inHousehold(resource.data.householdId)
+        || isAdmin());
+      match /comments/{cid} {
+        allow read: if signedIn() && (resource.data.get('hidden', false) == false || isAdmin());
+      }
+    }
+    match /searchIndex/{id} { allow read: if signedIn(); }
+    match /reports/{id} { allow read: if isAdmin(); }
+    match /batchRuns/{rest=**} { allow read: if isAdmin(); }
+    // invites・usage・rateLimits・requests は書かない＝画面からは読めない
   }
 }
