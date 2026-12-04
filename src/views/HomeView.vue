@@ -182,6 +182,7 @@ function onDish(dish) {
       <div>
         <!-- No.1 pageTitle：今日の献立  日付と「夕食は家で◯人」を下に表示  表示するデータ：today, dayPlans -->
         <h1 class="page-title">今日の献立</h1>
+        <p class = "page-lead"> {{  dateJst.todayKey() }}</p>
         <!-- 題名の下の説明・日付をここに書く。例：<p class="page-lead">{{ today }}</p> -->
       </div>
     </header>
@@ -192,7 +193,8 @@ function onDish(dish) {
       <button type="button" class="btn btn-outline" :disabled="busy" @click="onCreate('lunch')">昼食の献立を作る ›</button>
 
       <!-- No.3 missingMealWarning：⚠ けんたの昼食がまだ入力されていません  入力する ›  未入力の家族がいるときだけ赤で表示。押すと食事記録画面へ  表示するデータ：meals -->
-      <p class="message message--warn">⚠ けんたの昼食がまだ入力されていません  入力する ›</p>
+      <!--<p class="message message--warn">⚠ けんたの昼食がまだ入力されていません  入力する ›</p>-->
+      <p v-if = "missing.length" class = "message message--warncard--clickable" role = "button" @click = "go('/meal-log')">⚠{{ missing.join('、') }}がまだ入力されていません  入力する ›</p>
 
       <!-- No.4 planCard：時短・節約・栄養しっかり  調理時間・人数・主菜・主食と汁物・栄養充足率のバーと％。押すと下の「おすすめ」に表示 -->
       <!-- ↓ くり返し：planCardList の数だけ並べる（v-for）。row が1件分、index が番号（0 から） -->
