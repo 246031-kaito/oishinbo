@@ -31,9 +31,9 @@ function todayKey(now = new Date()) {
  * 処理内容詳細：内部設計書 Ver.1.12「K01 dateJst.js」
  */
 function monthKey(dateKey) {
-  var dt = new Date(dateKey)
-  var y = dt.getFullYear();
-  var m = ('00' + (dt.getMonth()+1)).slice(-2);
+  const dt = new Date(dateKey)
+  const y = dt.getFullYear();
+  const m = ('00' + (dt.getMonth()+1)).slice(-2);
   
   return(y + "-" + m);
 }
@@ -46,7 +46,7 @@ function monthKey(dateKey) {
  */
 function mealTypeByTime(now) {
   //現在の時間を取得
-  var hour = now.getHours();
+  const hour = now.getHours();
 
   if(hour > 10){
     //10時より前なら朝食
