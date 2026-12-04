@@ -40,6 +40,7 @@ let MEAL_SHARE = {breakfast: 0.25, lunch: 0.35, dinner: 0.4};
 function scale(per1, ratio) {
   const result = {};
   NUTRIENTS.forEach(key => {
+    //NUTRITIONの8項目にratioを掛け、小数第1位未満を切り捨てる
     result[key] = Math.round(per1[key] * ratio * 10) / 10;
   });
   return result;
@@ -52,7 +53,27 @@ function scale(per1, ratio) {
  * 処理内容詳細：内部設計書 Ver.1.12「K02 nutrition.js」
  */
 function sumDay(meals) {
-  throw new Error('未実装：sumDay');
+  //totalで栄養素の合計を保存
+  const total = {};
+
+  //totalの初期値を0に
+  for(const key of NUTRIENTS){
+    total[key] = 0;
+  }
+  //mealsから1件分の食事データを取り出す
+  for(const meal of meals){
+    console.log(meal.nutrients);
+
+    //8項目をそれぞれ足す
+    for(const key of NUTRIENTS){
+      total[key] += meal.nutrients[key];
+    }
+  }
+
+  //pendingを抜く
+  
+  //合計を返す
+  return total;
 }
 
 /**
