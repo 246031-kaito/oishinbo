@@ -1,1 +1,634 @@
-/* ボタン・入力欄・カード・シート */
+/* =====================================================================
+   components.css：部品（カード・ボタン・入力欄・タグ・メッセージなど）
+   画面の HTML では、ここのクラス名を付けるだけで見た目がそろう。
+   使い方の例は docs/画面の書き方.md の「8. 使える部品（CSS のクラス）」
+   ===================================================================== */
+
+/* ---------------------------------------------------------------- カード */
+.card {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  padding: var(--space-5);
+  box-shadow: var(--shadow);
+}
+
+.card--accent {                /* オレンジの枠で目立たせる */
+  border: 2px solid var(--color-accent);
+}
+
+.card--selected {              /* 選んでいるカード（例：選んだ案） */
+  border: 2px solid var(--color-primary-border);
+}
+
+.card--clickable {
+  cursor: pointer;
+}
+
+.card--clickable:hover {
+  border-color: var(--color-primary-border);
+}
+
+.card__title {
+  font-size: var(--font-size-lg);
+  font-weight: 700;
+}
+
+/* ---------------------------------------------------------------- ボタン */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: 40px;
+  padding: 0 var(--space-5);
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.btn-primary {                 /* いちばん大事なボタン（1画面に1つ） */
+  background: var(--color-primary);
+  color: #ffffff;
+}
+
+.btn-primary:hover:not(:disabled) {
+  background: var(--color-primary-dark);
+}
+
+.btn-outline {                 /* 白地に緑の文字（例：入れ替え・世帯参加でつづける） */
+  background: var(--color-surface);
+  border-color: var(--color-border);
+  color: var(--color-primary);
+}
+
+.btn-outline:hover:not(:disabled) {
+  border-color: var(--color-primary-border);
+}
+
+.btn-ghost {                   /* 枠なし（例：自分で選ぶ） */
+  background: var(--color-primary-light);
+  color: var(--color-primary-dark);
+}
+
+.btn-danger {                  /* 削除など */
+  background: var(--color-surface);
+  border-color: var(--color-danger);
+  color: var(--color-danger);
+}
+
+.btn-link {                    /* 文字だけのボタン（例：パスワードを忘れた） */
+  min-height: auto;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--color-primary);
+}
+
+.btn-link:hover {
+  text-decoration: underline;
+}
+
+.btn-block {                   /* 横いっぱい */
+  width: 100%;
+}
+
+.btn-sm {
+  min-height: 32px;
+  padding: 0 var(--space-3);
+  font-size: var(--font-size-sm);
+}
+
+/* ---------------------------------------------------------------- 入力欄 */
+.field {                       /* 名前＋入力欄＋説明＋エラーをまとめる */
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.field-label {
+  font-size: var(--font-size-sm);
+  font-weight: 700;
+}
+
+.input {                       /* input・select・textarea に付ける */
+  width: 100%;
+  min-height: 40px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+}
+
+.input:focus {
+  outline: 2px solid var(--color-primary-border);
+  outline-offset: 0;
+  border-color: var(--color-primary);
+}
+
+.input.is-invalid {            /* エラーのある入力欄 */
+  border-color: var(--color-danger);
+}
+
+textarea.input {
+  min-height: 96px;
+  resize: vertical;
+}
+
+.field-hint {                  /* 入力欄の下の説明（例：英字と数字を含む8文字以上） */
+  color: var(--color-text-sub);
+  font-size: var(--font-size-xs);
+}
+
+.field-error {                 /* 入力欄の下のエラー。空のときは何も出ない */
+  color: var(--color-danger);
+  font-size: var(--font-size-xs);
+  font-weight: 700;
+}
+
+.field-error:empty {
+  display: none;
+}
+
+.checkbox {                    /* <label class="checkbox"><input type="checkbox"> 文字</label> */
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  cursor: pointer;
+}
+
+.checkbox input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--color-primary);
+}
+
+/* 選択肢を並べたもの（例：活動量 少ない・ふつう・多い）。中身はラジオボタン */
+.segmented {
+  display: flex;
+  padding: 3px;
+  border-radius: var(--radius-sm);
+  background: var(--color-line);
+}
+
+.segmented label {
+  flex: 1;
+  text-align: center;
+  cursor: pointer;
+}
+
+.segmented input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.segmented span {
+  display: block;
+  padding: var(--space-1) var(--space-2);
+  border-radius: 6px;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-sub);
+}
+
+.segmented input:checked + span {
+  background: var(--color-surface);
+  color: var(--color-primary-dark);
+  font-weight: 700;
+  box-shadow: var(--shadow);
+}
+
+.toggle {                      /* オン・オフのスイッチ（<input type="checkbox" class="toggle">） */
+  appearance: none;
+  width: 44px;
+  height: 24px;
+  border-radius: var(--radius-pill);
+  background: var(--color-line);
+  position: relative;
+  cursor: pointer;
+}
+
+.toggle::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 18px;
+  height: 18px;
+  border-radius: var(--radius-pill);
+  background: #ffffff;
+  transition: left 0.15s;
+}
+
+.toggle:checked {
+  background: var(--color-primary);
+}
+
+.toggle:checked::after {
+  left: 23px;
+}
+
+.checkbox input.toggle {       /* <label class="checkbox"> の中でもスイッチの大きさにする */
+  flex: none;
+  width: 44px;
+  height: 24px;
+}
+
+/* ---------------------------------------------------------------- タブ */
+.tabs {
+  display: flex;
+  gap: var(--space-2);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.tab {
+  padding: var(--space-2) var(--space-3);
+  border: none;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--color-text-sub);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.tab.is-active {
+  color: var(--color-primary-dark);
+  border-bottom-color: var(--color-primary);
+}
+
+/* ---------------------------------------------------------------- タグ・チップ */
+.tag {                         /* 小さいラベル（例：主食・時短） */
+  display: inline-block;
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--color-primary-light);
+  color: var(--color-primary-dark);
+  font-size: var(--font-size-xs);
+  font-weight: 700;
+}
+
+.tag--quick {                  /* 案「時短」 */
+  background: var(--color-plan-quick);
+  color: #ffffff;
+}
+
+.tag--save {                   /* 案「節約」 */
+  background: var(--color-plan-save);
+  color: #ffffff;
+}
+
+.tag--health {                 /* 案「栄養しっかり」 */
+  background: var(--color-plan-health);
+  color: #ffffff;
+}
+
+.tag--accent {
+  background: var(--color-accent-light);
+  color: var(--color-accent-dark);
+}
+
+.chip {                        /* 押せる丸いボタン（例：ひとことの候補・苦手な食材） */
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  cursor: pointer;
+}
+
+.chip.is-selected {
+  border-color: var(--color-primary);
+  background: var(--color-primary-light);
+  color: var(--color-primary-dark);
+}
+
+/* ---------------------------------------------------------------- 棒グラフ（栄養充足率など） */
+.progress {
+  height: 6px;
+  border-radius: var(--radius-pill);
+  background: var(--color-line);
+  overflow: hidden;
+}
+
+.progress__bar {               /* style="width: 62%" で長さを決める */
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background: var(--color-primary);
+}
+
+.progress__bar--quick {
+  background: var(--color-plan-quick);
+}
+
+.progress__bar--save {
+  background: var(--color-plan-save);
+}
+
+.progress__bar--low {          /* 不足（80% 未満など） */
+  background: var(--color-danger);
+}
+
+/* ---------------------------------------------------------------- メッセージ */
+/* 外部設計書のメッセージ：E＝エラー、W＝注意、I＝お知らせ */
+.message {
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+}
+
+.message:empty {
+  display: none;
+}
+
+.message--error {
+  background: var(--color-danger-light);
+  color: var(--color-danger);
+}
+
+.message--warn {
+  background: var(--color-warn-light);
+  color: var(--color-warn);
+}
+
+.message--info {
+  background: var(--color-info-light);
+  color: var(--color-info);
+}
+
+/* ---------------------------------------------------------------- 一覧・表 */
+.list {                        /* 区切り線のある縦の一覧 */
+  display: flex;
+  flex-direction: column;
+}
+
+.list-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--color-line);
+}
+
+.list-row:last-child {
+  border-bottom: none;
+}
+
+.thumb {                       /* 料理の写真の小さい四角 */
+  width: 56px;
+  height: 56px;
+  border-radius: var(--radius-sm);
+  object-fit: cover;
+  background: var(--color-line);
+  flex-shrink: 0;
+}
+
+.photo {                       /* 料理の大きい写真 */
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  border-radius: var(--radius);
+  object-fit: cover;
+  background: var(--color-line);
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--font-size-sm);
+}
+
+.table th,
+.table td {
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--color-line);
+  text-align: left;
+}
+
+.table th {
+  color: var(--color-text-sub);
+  font-weight: 700;
+}
+
+/* ---------------------------------------------------------------- 会員登録のステップ */
+.steps {
+  display: flex;
+  gap: var(--space-4);
+  font-size: var(--font-size-sm);
+  color: var(--color-text-sub);
+}
+
+.steps__item.is-current,
+.steps__item.is-done {
+  color: var(--color-primary-dark);
+  font-weight: 700;
+}
+
+/* ---------------------------------------------------------------- その他 */
+.avatar {                      /* 名前の頭文字の丸 */
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-pill);
+  background: var(--color-danger-light);
+  color: var(--color-danger);
+  font-size: var(--font-size-xs);
+  font-weight: 700;
+}
+
+.empty-state {                 /* データがないとき */
+  padding: var(--space-6);
+  text-align: center;
+  color: var(--color-text-sub);
+}
+
+.loading {                     /* 読み込み中（BasePage.mount が出す） */
+  padding: var(--space-7);
+  text-align: center;
+  color: var(--color-text-sub);
+}
+
+.divider {
+  height: 1px;
+  border: none;
+  background: var(--color-line);
+  margin: 0;
+}
+
+/* 「または」の区切り（線の間に文字）：<p class="or-divider">または</p> */
+.or-divider {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin: 0;
+  color: var(--color-text-sub);
+  font-size: var(--font-size-sm);
+}
+
+.or-divider::before,
+.or-divider::after {
+  content: "";
+  flex: 1;
+  border-top: 1px solid var(--color-border);
+}
+
+/* ---------------------------------------------------------------- ダイアログ・シート・トースト（C15 dialog.js が使う） */
+.dialog {
+  width: min(480px, 92vw);
+  padding: var(--space-5);
+  border: none;
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-pop);
+}
+
+.dialog::backdrop {
+  background: rgba(31, 58, 48, 0.4);
+}
+
+@media (max-width: 767px) {
+  .dialog.sheet {              /* スマホでは下から出す */
+    width: 100vw;
+    max-width: 100vw;
+    margin: auto 0 0;
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  }
+}
+
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: var(--space-6);
+  transform: translateX(-50%);
+  z-index: 100;
+  padding: var(--space-3) var(--space-5);
+  border-radius: var(--radius);
+  background: var(--color-text);
+  color: #ffffff;
+  font-size: var(--font-size-sm);
+  box-shadow: var(--shadow-pop);
+}
+
+.toast--error {
+  background: var(--color-danger);
+}
+
+.popup {                       /* お知らせの一覧（ベルの下に出る） */
+  position: absolute;
+  top: calc(var(--header-height) - 4px);
+  right: var(--space-4);
+  z-index: 20;
+  width: min(360px, 92vw);
+  max-height: 70vh;
+  overflow: auto;
+  padding: var(--space-3);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-pop);
+}
+
+/* 縦に並べた中のボタンは、文字の長さに合わせる（横いっぱいにしたいときは btn-block を付ける） */
+.stack > .btn:not(.btn-block),
+.stack-sm > .btn:not(.btn-block) {
+  align-self: flex-start;
+}
+
+/* ---------------------------------------------------------------- Vue にしたときに足したもの（内部設計書 Ver.1.12） */
+dialog:not([open]) {           /* 閉じているダイアログは出さない（class="stack" などで display を上書きしても） */
+  display: none;
+}
+
+.field.has-error .input {      /* FormField の error があるとき、入力欄を赤い枠にする */
+  border-color: var(--color-danger);
+}
+
+.dialog__actions {             /* ダイアログの下のボタン（右寄せ） */
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+/* カレンダー（C13 CalendarPopup.vue） */
+.calendar {
+  position: absolute;
+  z-index: 30;
+  width: 300px;
+  box-shadow: var(--shadow-pop);
+}
+
+.calendar__grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 2px;
+  text-align: center;
+}
+
+.calendar__grid--month {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.calendar__week {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-sub);
+}
+
+.calendar__day {
+  position: relative;
+  min-height: 34px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  cursor: pointer;
+}
+
+.calendar__day:disabled {
+  color: var(--color-border);
+  cursor: default;
+}
+
+.calendar__day.is-today {
+  font-weight: 700;
+  color: var(--color-primary-dark);
+}
+
+.calendar__day.is-selected {
+  background: var(--color-primary);
+  color: #ffffff;
+}
+
+.calendar__day.has-done::after,
+.calendar__day.has-missing::after {    /* 記録がある日は緑、未入力がある日は赤の点 */
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: 3px;
+  width: 5px;
+  height: 5px;
+  margin-left: -2.5px;
+  border-radius: 50%;
+  background: var(--color-primary);
+}
+
+.calendar__day.has-missing::after {
+  background: var(--color-danger);
+}
+
+@media (max-width: 767px) {
+  .calendar {                  /* スマホは画面下のシート */
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: auto;
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  }
+}
