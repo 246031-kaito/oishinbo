@@ -13,21 +13,21 @@
  * @type {Array<string>}
  * 初期値：["energy","protein","fat","carbs","fiber","calcium","iron","salt"]（実装するときに入れる）
  */
-let NUTRIENTS = [];
+let NUTRIENTS = ["energy","protein","fat","carbs","fiber","calcium","iron","salt"];
 
 /**
  * ちょうどよい範囲（％）。食塩は上限だけ見る
  * @type {Object}
  * 初期値：{ low: 80, high: 120 }（実装するときに入れる）
  */
-let RANGE = {};
+let RANGE = {low: 80, high: 120 };
 
 /**
  * 未記録の食事を補うときの割合
  * @type {Object}
  * 初期値：{ breakfast: 0.25, lunch: 0.35, dinner: 0.4 }（実装するときに入れる）
  */
-let MEAL_SHARE = {};
+let MEAL_SHARE = {breakfast: 0.25, lunch: 0.35, dinner: 0.4};
 
 /**
  * 量に合わせる
@@ -36,8 +36,14 @@ let MEAL_SHARE = {};
  * @returns {Object}
  * 処理内容詳細：内部設計書 Ver.1.12「K02 nutrition.js」
  */
+
 function scale(per1, ratio) {
-  throw new Error('未実装：scale');
+  const result = {};
+  NUTRIENTS.forEach(key => {
+    //NUTRITIONの8項目にratioを掛け、小数第1位未満を切り捨てる
+    result[key] = Math.round(per1[key] * ratio * 10) / 10;
+  });
+  return result;
 }
 
 /**
@@ -47,7 +53,27 @@ function scale(per1, ratio) {
  * 処理内容詳細：内部設計書 Ver.1.12「K02 nutrition.js」
  */
 function sumDay(meals) {
-  throw new Error('未実装：sumDay');
+  //totalで栄養素の合計を保存
+  const total = {};
+
+  //totalの初期値を0に
+  for(const key of NUTRIENTS){
+    total[key] = 0;
+  }
+  //mealsから1件分の食事データを取り出す
+  for(const meal of meals){
+    console.log(meal.nutrients);
+
+    //8項目をそれぞれ足す
+    for(const key of NUTRIENTS){
+      total[key] += meal.nutrients[key];
+    }
+  }
+
+  //pendingを抜く
+  
+  //合計を返す
+  return total;
 }
 
 /**
@@ -106,3 +132,4 @@ function coverage(per1, lacking) {
 }
 
 export { NUTRIENTS, scale, sumDay, ratios, judge, score, coverage, fillMissing };
+
