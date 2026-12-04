@@ -31,7 +31,11 @@ function todayKey(now = new Date()) {
  * 処理内容詳細：内部設計書 Ver.1.12「K01 dateJst.js」
  */
 function monthKey(dateKey) {
-  throw new Error('未実装：monthKey');
+  var dt = new Date(dateKey)
+  var y = dt.getFullYear();
+  var m = ('00' + (dt.getMonth()+1)).slice(-2);
+  
+  return(y + "-" + m);
 }
 
 /**
@@ -41,7 +45,19 @@ function monthKey(dateKey) {
  * 処理内容詳細：内部設計書 Ver.1.12「K01 dateJst.js」
  */
 function mealTypeByTime(now) {
-  throw new Error('未実装：mealTypeByTime');
+  //現在の時間を取得
+  var hour = now.getHours();
+
+  if(hour > 10){
+    //10時より前なら朝食
+    return "breakfast";
+  }else if(hour > 15){
+    //15時より前なら昼食
+    return "lunch"
+  }else{
+    //それ以降は夕食
+    return "dinner"
+  }
 }
 
 /**
@@ -52,9 +68,22 @@ function mealTypeByTime(now) {
  * @returns {boolean}
  * 処理内容詳細：内部設計書 Ver.1.12「K01 dateJst.js」
  */
-function isHoliday(dateKey, holidays, vacations) {
-  throw new Error('未実装：isHoliday');
+function isHoliday(dateKey, holidays, vacations) { 
+  throw new Error('未実装：addDays');
 }
+/*
+今日が土日か判定する
+
+if(今日が土日){
+　　return true;
+}else(今日が祝日){
+　　return true;
+}else(今日が長期休み){
+　　return true;
+}else{
+　　return false;
+}
+*/
 
 /**
  * 日付をずらす
