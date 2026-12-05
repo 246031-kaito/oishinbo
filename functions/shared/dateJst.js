@@ -75,13 +75,13 @@ function isHoliday(dateKey, holidays, vacations) {
 今日が土日か判定する
 
 if(今日が土日){
-　　return true;
+    return true;
 }else(今日が祝日){
-　　return true;
+    return true;
 }else(今日が長期休み){
-　　return true;
+    return true;
 }else{
-　　return false;
+    return false;
 }
 */
 
