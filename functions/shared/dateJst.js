@@ -124,7 +124,14 @@ function isHoliday(dateKey, holidays, vacations) {
  * 処理内容詳細：内部設計書 Ver.1.12「K01 dateJst.js」
  */
 function addDays(dateKey, n) {
-  throw new Error('未実装：addDays');
+  // 日付を年月日に分解
+  const [year, month, day] = dateKey.split("-").map(Number);
+
+  // n日後の日付を取得
+  const dt = new Date(Date.UTC(year, month - 1, day + n));
+
+  // yyyy-MM-dd形式で返す
+  return dt.toISOString().slice(0, 10);
 }
 
 /**
