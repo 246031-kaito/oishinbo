@@ -74,7 +74,6 @@ function sumDay(meals) {
     }
   }
 
-  
   //合計を返す
   return total;
 }
@@ -87,7 +86,20 @@ function sumDay(meals) {
  * 処理内容詳細：内部設計書 Ver.1.12「K02 nutrition.js」
  */
 function ratios(sum, target) {
-  throw new Error('未実装：ratios');
+  //8項目の割合を保存
+  const ratios = {};
+  
+  for(const key of NUTRIENTS){
+   if(target[key] === 0){
+    //targetが0の場合null
+    ratios[key] = null;
+   } else {
+    //項目ごとにsum / target * 100をし整数に丸める
+    ratios[key] = Math.round(sum[key] / target[key] * 100);
+   }
+  }
+
+  return ratios;
 }
 
 /**
