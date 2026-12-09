@@ -75,22 +75,46 @@ function mealTypeByTime(now) {
  * @returns {boolean}
  * 処理内容詳細：内部設計書 Ver.1.12「K01 dateJst.js」
  */
-function isHoliday(dateKey, holidays, vacations) { 
-  throw new Error('未実装：addDays');
-}
+
 /*
-今日が土日か判定する
+今日が休日か判定する
+
+日付を年月日に分解
+曜日を取得
 
 if(今日が土日){
-　　return true;
+  return true;
 }else(今日が祝日){
-　　return true;
+    holidays.jsonから祝日データを取得
+    return true;
 }else(今日が長期休み){
 　　return true;
 }else{
 　　return false;
 }
 */
+function isHoliday(dateKey, holidays, vacations) { 
+  //日付を年月日に分解
+  const[year, month, day] = dateKey.split("-").map(Number);
+  
+  //曜日を取得
+  const dayOfWeek = new Date(
+    Date.UTC(year, month -1, day)
+  ).getUTCDay();
+
+  if(dayOfWeek === 0 || dayOfWeek === 6){
+    //今日が土日ならtrue
+    return true;
+  }else if(holidays.includes(dateKey)){
+    //holidaysにdateKeyが含まれていたらtrue
+    return true;
+  /*}else if(長期休み){
+    未実装
+  */
+  }else{
+    return false;
+  }
+}
 
 /**
  * 日付をずらす
