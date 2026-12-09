@@ -32,10 +32,17 @@ function todayKey(now = new Date()) {
  */
 function monthKey(dateKey) {
   const dt = new Date(dateKey)
-  const y = dt.getFullYear();
-  const m = ('00' + (dt.getMonth()+1)).slice(-2);
+
+  const parts = new Intl.DateTimeFormat("ja-JP", {
+    timeZone:"Asia/Tokyo",//日本時間に固定
+    year:"numeric",//年を取得
+    month:"2-digit"//月を２桁で取得
+  }).formatToParts(dt);//年と月を個別に取り出す
+
+  const y = parts.find(part => part.type === "year").value;
+  const m = parts.find(part => part.type === "month").value;
   
-  return(y + "-" + m);
+  return y + "-" + m;
 }
 
 /**
@@ -48,10 +55,10 @@ function mealTypeByTime(now) {
   //現在の時間を取得
   const hour = now.getHours();
 
-  if(hour > 10){
+  if(hour < 10){
     //10時より前なら朝食
     return "breakfast";
-  }else if(hour > 15){
+  }else if(hour < 15){
     //15時より前なら昼食
     return "lunch"
   }else{
