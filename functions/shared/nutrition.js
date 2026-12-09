@@ -62,7 +62,11 @@ function sumDay(meals) {
   }
   //mealsから1件分の食事データを取り出す
   for(const meal of meals){
-    console.log(meal.nutrients);
+    
+    //pendingを飛ばす
+    if(meal.pending){
+      continue;
+    }
 
     //8項目をそれぞれ足す
     for(const key of NUTRIENTS){
@@ -70,7 +74,6 @@ function sumDay(meals) {
     }
   }
 
-  //pendingを抜く
   
   //合計を返す
   return total;
