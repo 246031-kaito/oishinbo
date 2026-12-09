@@ -1,0 +1,76 @@
+{
+  "ages": [
+    {
+      "min": 3,
+      "max": 5,
+      "male": { "height": 103.6, "weight": 16.5, "energy": 1300, "fiber": 8, "calcium": 600, "iron": 5.5, "salt": 3.5 },
+      "female": { "height": 103.2, "weight": 16.1, "energy": 1250, "fiber": 8, "calcium": 550, "iron": 5.5, "salt": 3.5 }
+    },
+    {
+      "min": 6,
+      "max": 7,
+      "male": { "height": 116.5, "weight": 21.3, "energy": 1550, "fiber": 10, "calcium": 600, "iron": 5.5, "salt": 4.5 },
+      "female": { "height": 115.6, "weight": 20.6, "energy": 1450, "fiber": 10, "calcium": 550, "iron": 5.5, "salt": 4.5 }
+    },
+    {
+      "min": 8,
+      "max": 9,
+      "male": { "height": 128.1, "weight": 27.6, "energy": 1850, "fiber": 11, "calcium": 650, "iron": 7.0, "salt": 5.0 },
+      "female": { "height": 127.6, "weight": 26.8, "energy": 1700, "fiber": 11, "calcium": 750, "iron": 7.5, "salt": 5.0 }
+    },
+    {
+      "min": 10,
+      "max": 11,
+      "male": { "height": 139.0, "weight": 34.4, "energy": 2250, "fiber": 13, "calcium": 700, "iron": 8.5, "salt": 6.0 },
+      "female": { "height": 140.4, "weight": 34.6, "energy": 2100, "fiber": 13, "calcium": 750, "iron": 8.5, "salt": 6.0 }
+    },
+    {
+      "min": 12,
+      "max": 14,
+      "male": { "height": 156.9, "weight": 48.0, "energy": 2600, "fiber": 17, "calcium": 1000, "iron": 10.0, "salt": 7.0 },
+      "female": { "height": 154.5, "weight": 46.9, "energy": 2400, "fiber": 16, "calcium": 800, "iron": 12.0, "salt": 6.5 }
+    },
+    {
+      "min": 15,
+      "max": 17,
+      "male": { "height": 169.8, "weight": 60.4, "energy": 2800, "fiber": 19, "calcium": 800, "iron": 10.0, "salt": 7.5 },
+      "female": { "height": 157.8, "weight": 51.9, "energy": 2300, "fiber": 18, "calcium": 650, "iron": 10.5, "salt": 6.5 }
+    },
+    {
+      "min": 18,
+      "max": 29,
+      "male": { "height": 171.5, "weight": 64.5, "energy": 2650, "fiber": 21, "calcium": 800, "iron": 7.5, "salt": 7.5 },
+      "female": { "height": 158.7, "weight": 50.3, "energy": 2000, "fiber": 18, "calcium": 650, "iron": 10.5, "salt": 6.5 }
+    },
+    {
+      "min": 30,
+      "max": 49,
+      "male": { "height": 171.5, "weight": 68.1, "energy": 2700, "fiber": 21, "calcium": 750, "iron": 7.5, "salt": 7.5 },
+      "female": { "height": 158.0, "weight": 53.0, "energy": 2050, "fiber": 18, "calcium": 650, "iron": 10.5, "salt": 6.5 }
+    },
+    {
+      "min": 50,
+      "max": 64,
+      "male": { "height": 169.2, "weight": 66.5, "energy": 2600, "fiber": 21, "calcium": 750, "iron": 7.5, "salt": 7.5 },
+      "female": { "height": 155.3, "weight": 53.8, "energy": 1950, "fiber": 18, "calcium": 650, "iron": 10.5, "salt": 6.5 }
+    },
+    {
+      "min": 65,
+      "max": 74,
+      "male": { "height": 165.4, "weight": 63.0, "energy": 2400, "fiber": 20, "calcium": 750, "iron": 7.5, "salt": 7.5 },
+      "female": { "height": 151.6, "weight": 51.3, "energy": 1850, "fiber": 17, "calcium": 650, "iron": 6.0, "salt": 6.5 }
+    },
+    {
+      "min": 75,
+      "max": 150,
+      "male": { "height": 162.3, "weight": 59.3, "energy": 2100, "fiber": 20, "calcium": 750, "iron": 7.0, "salt": 7.5 },
+      "female": { "height": 148.1, "weight": 48.2, "energy": 1650, "fiber": 17, "calcium": 650, "iron": 6.0, "salt": 6.5 }
+    }
+  ],
+  "special": {
+    "pregnantEarly": { "energy": 50, "fiber": 0, "calcium": 0, "iron": 2.5, "salt": 0 },
+    "pregnantMid": { "energy": 250, "fiber": 0, "calcium": 0, "iron": 9.5, "salt": 0 },
+    "pregnantLate": { "energy": 450, "fiber": 0, "calcium": 0, "iron": 9.5, "salt": 0 },
+    "lactating": { "energy": 350, "fiber": 0, "calcium": 0, "iron": 2.5, "salt": 0 }
+  }
+}

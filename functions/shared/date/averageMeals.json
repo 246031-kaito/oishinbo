@@ -1,0 +1,34 @@
+{
+  "schoolLunch": {
+    "label": "給食",
+    "nutrients": { "energy": 650, "protein": 24.0, "fat": 18.0, "carbs": 92.0, "fiber": 5.5, "calcium": 320, "iron": 3.0, "salt": 2.2 }
+  },
+  "teishoku": {
+    "label": "定食",
+    "nutrients": { "energy": 780, "protein": 30.0, "fat": 24.0, "carbs": 102.0, "fiber": 5.0, "calcium": 220, "iron": 2.8, "salt": 3.8 }
+  },
+  "donburi": {
+    "label": "丼もの・カレー",
+    "nutrients": { "energy": 850, "protein": 25.0, "fat": 26.0, "carbs": 122.0, "fiber": 3.5, "calcium": 150, "iron": 2.4, "salt": 3.6 }
+  },
+  "noodle": {
+    "label": "麺類（ラーメン・うどん・パスタ）",
+    "nutrients": { "energy": 720, "protein": 22.0, "fat": 20.0, "carbs": 105.0, "fiber": 3.0, "calcium": 120, "iron": 2.0, "salt": 5.2 }
+  },
+  "fastFood": {
+    "label": "ファストフード・揚げ物",
+    "nutrients": { "energy": 880, "protein": 26.0, "fat": 42.0, "carbs": 95.0, "fiber": 3.2, "calcium": 160, "iron": 2.2, "salt": 3.4 }
+  },
+  "izakaya": {
+    "label": "居酒屋・おつまみ中心",
+    "nutrients": { "energy": 750, "protein": 28.0, "fat": 34.0, "carbs": 55.0, "fiber": 3.0, "calcium": 180, "iron": 2.6, "salt": 4.8 }
+  },
+  "cafeBakery": {
+    "label": "カフェ・パン・軽食",
+    "nutrients": { "energy": 580, "protein": 16.0, "fat": 22.0, "carbs": 76.0, "fiber": 2.8, "calcium": 190, "iron": 1.6, "salt": 2.5 }
+  },
+  "bento": {
+    "label": "お弁当・惣菜",
+    "nutrients": { "energy": 740, "protein": 24.0, "fat": 25.0, "carbs": 98.0, "fiber": 4.0, "calcium": 170, "iron": 2.3, "salt": 3.5 }
+  }
+}
