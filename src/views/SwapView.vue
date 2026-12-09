@@ -83,6 +83,7 @@ async function onChoose(recipeId) {
       <div>
         <!-- No.2 pageTitle：主菜を入れ替える  「家族の栄養を補いやすい順です」  表示するデータ：targetCategory -->
         <h1 class="page-title">主菜を入れ替える</h1>
+        <p class="page-lead">{{ targetCategoryLabel }}を入れ替える（家族の栄養を補いやすい順です）</p>
         <!-- 題名の下の説明・日付をここに書く。例：<p class="page-lead">{{ today }}</p> -->
       </div>
     </header>
@@ -95,13 +96,24 @@ async function onChoose(recipeId) {
       <!-- No.3 focusBanner：今日は「鉄分」と「カルシウム」を意識  不足している栄養素  表示するデータ：lacking -->
       <p class="muted">今日は「鉄分」と「カルシウム」を意識</p>
 
+      <p class="muted">{{ lackingText }}</p>
+
       <!-- No.4 currentDish：鮭ときのこの包み蒸し  今の料理と補える量  表示するデータ：targetDish -->
       <p class="muted">鮭ときのこの包み蒸し</p>
+
+      <p class="muted" v-if="targetDish">{{ targetDish.title || targetDish.name }}(補完度{{ targetDish.coverage }}%)</p>
 
       <!-- No.5 candidateList：候補の料理  順位・写真・料理名・調理時間。最大10件  表示するデータ：candidates[] -->
       <!-- ↓ くり返し：candidateList の数だけ並べる（v-for）。row が1件分、index が番号（0 から） -->
       <div class="list">
-        <div v-for="(row, index) in candidateList" :key="index" class="list-row">{{ row }}</div>
+        <div v-for="(row, index) in candidateList" :key="index" class="list-row">{{ row }}
+          <span v-if="row && typeof row === 'object'">
+            {{ index + 1 }}位 <img v-if="row.imagePath" :src="row.imagePath" :alt="row.title" class="thumb" />
+            {{ row.title }}
+            <span v-if="row.coverage != null">補完度 {{ row.coverage }}%</span>
+            <button type="button" class="btn btn-outline" :disabled="busy" @click="onChoose(row.id)">これにする</button>
+          </span>
+        </div>
       </div>
 
       <!-- No.6 chooseButton：これにする  候補ごと -->
