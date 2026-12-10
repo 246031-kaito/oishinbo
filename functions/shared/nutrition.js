@@ -109,8 +109,39 @@ function ratios(sum, target) {
  * @returns {"low" | "ok" | "high"}
  * 処理内容詳細：内部設計書 Ver.1.12「K02 nutrition.js」
  */
+/*
+if(keyがsalt){
+  if(ratioが100を超える){
+    return "high";
+  }
+  return "ok";
+}
+if(ratioが80未満){
+  return "low";
+}
+if(ratioが120を超える){
+  return "high";
+}
+return "ok";
+*/
 function judge(key, ratio) {
-  throw new Error('未実装：judge');
+  //keyがsaltか判定
+  if(key === "salt"){
+    //ratioが100を超えている
+    if(ratio > 100){
+      return "high"
+    }
+    return "ok";
+  }
+  //ratioが80未満
+  if(ratio < 80){
+    return "low";
+  }
+  //ratioが120を超える
+  if(ratio > 120){
+    return "high";
+  }
+  return "ok";
 }
 
 /**
