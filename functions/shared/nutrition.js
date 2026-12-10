@@ -109,8 +109,39 @@ function ratios(sum, target) {
  * @returns {"low" | "ok" | "high"}
  * 処理内容詳細：内部設計書 Ver.1.12「K02 nutrition.js」
  */
+/*
+if(keyがsalt){
+  if(ratioが100を超える){
+    return "high";
+  }
+  return "ok";
+}
+if(ratioが80未満){
+  return "low";
+}
+if(ratioが120を超える){
+  return "high";
+}
+return "ok";
+*/
 function judge(key, ratio) {
-  throw new Error('未実装：judge');
+  //keyがsaltか判定
+  if(key === "salt"){
+    //ratioが100を超えている
+    if(ratio > 100){
+      return "high"
+    }
+    return "ok";
+  }
+  //ratioが80未満
+  if(ratio < 80){
+    return "low";
+  }
+  //ratioが120を超える
+  if(ratio > 120){
+    return "high";
+  }
+  return "ok";
 }
 
 /**
@@ -119,8 +150,47 @@ function judge(key, ratio) {
  * @returns {number}
  * 処理内容詳細：内部設計書 Ver.1.12「K02 nutrition.js」
  */
+/*
+100-(範囲外の差 * 1.25)
+
+1.合計点を保存する変数を作る
+2.栄養を1つずつ取り出す
+3.過不足を判定
+4.点数を100点に設定し、必要に応じて減点
+5.最低点を0にして合計
+6.平均点を返す
+*/
 function score(ratios) {
-  throw new Error('未実装：score');
+  //1.合計点をtotalに保存
+  let total = 0;
+
+  for(const key of NUTRIENTS){
+    //2.栄養を1つずつ取り出す
+    const ratio = ratios[key];
+    
+    //3.過不足を判定
+    const result = judge(key, ratio);
+
+    //4.点数の初期値を100に設定
+    let point = 100;
+
+    //100-(範囲外の差 * 1.25)
+    if(result === "low"){
+      point -= (80 - ratio) * 1.25;
+    }else if(result === "high"){
+      if(key === "solt"){
+        point -= (ratio - 100) * 1.25;
+      }else{
+        point -= (ratio - 120) * 1.25;
+      }
+    }
+
+    //5.最低点を0に設定
+    total += Math.max(0, point);
+  }
+
+  //6.平均点を返す
+  return Math.round(total / NUTRIENTS.length);
 }
 
 /**
@@ -131,8 +201,32 @@ function score(ratios) {
  * @returns {{ sum, provisional }}
  * 処理内容詳細：内部設計書 Ver.1.12「K02 nutrition.js」
  */
+/*
+target × MEAL_SHARE[その食事]
+
+1.記録済みの食事数を確認
+2.未記録の食事数を確認
+3.未記録の食事名を取得
+4.食事ごとの割合を取得
+5.8項目の栄養素を処理
+6.sumに推定した栄養素を加算
+7.補完したことを記録
+8.結果を返す
+*/
 function fillMissing(sum, missingMeals, target) {
-  throw new Error('未実装：fillMissing');
+  //1.記録済みの食事数を確認
+  const recomendedMeals = 3 - missingMeals.length;
+
+  //2.未記録の食事数が1食だけなら栄養素を補完
+  if(recomendedMeals < 2 || missingMeals.length !== 1){
+    return{sum, provisional: false};
+  }
+
+  //3.未記録の食事名を取得
+  const meal = missingMeals[0];
+
+  
+
 }
 
 /**
