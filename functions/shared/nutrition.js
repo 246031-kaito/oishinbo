@@ -201,8 +201,32 @@ function score(ratios) {
  * @returns {{ sum, provisional }}
  * 処理内容詳細：内部設計書 Ver.1.12「K02 nutrition.js」
  */
+/*
+target × MEAL_SHARE[その食事]
+
+1.記録済みの食事数を確認
+2.未記録の食事数を確認
+3.未記録の食事名を取得
+4.食事ごとの割合を取得
+5.8項目の栄養素を処理
+6.sumに推定した栄養素を加算
+7.補完したことを記録
+8.結果を返す
+*/
 function fillMissing(sum, missingMeals, target) {
-  throw new Error('未実装：fillMissing');
+  //1.記録済みの食事数を確認
+  const recomendedMeals = 3 - missingMeals.length;
+
+  //2.未記録の食事数が1食だけなら栄養素を補完
+  if(recomendedMeals < 2 || missingMeals.length !== 1){
+    return{sum, provisional: false};
+  }
+
+  //3.未記録の食事名を取得
+  const meal = missingMeals[0];
+
+  
+
 }
 
 /**
