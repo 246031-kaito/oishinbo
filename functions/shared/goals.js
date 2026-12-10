@@ -135,7 +135,7 @@ function bmi(height, weight) {
 function calcTargets(member, todayKey) {
   if (!member) return null;
 
-  //1.年齢を出し、3 歳未満は null(評価の対象外)
+  //1.年齢を出し、3歳未満はnull(評価の対象外)
   const birthDate = member.birthDate ?? member.birthday;
   const age = calcAge(birthDate, todayKey);
   if (age === null || age < 3) return null;
@@ -144,14 +144,14 @@ function calcTargets(member, todayKey) {
   const entry = findAgeEntry(age) ?? DRI.ages[DRI.ages.length - 1];
   const driBase = entry[sex];
 
-  //2.身長・体重がなければ defaultBody
+  //2.身長・体重がなければdefaultBody
   const bodyDefault = defaultBody(age, sex);
   const weight =
     typeof member.weight === 'number' && !Number.isNaN(member.weight) && member.weight > 0
       ? member.weight
       : bodyDefault.weight;
 
-  //3.18 歳以上:基礎代謝(国立健康・栄養研究所の式)× ACTIVITY + GOAL でエネルギーを出す。18 歳未満は dri.json の推定エネルギー必要量。
+  //3.18歳以上:基礎代謝(国立健康・栄養研究所の式) × ACTIVITY + GOAL でエネルギーを出す。18歳未満は dri.json の推定エネルギー必要量。
   const rawActivity = member.activityLevel ?? member.activity;
   const activityFactor = Object.prototype.hasOwnProperty.call(ACTIVITY, rawActivity)
     ? ACTIVITY[rawActivity]
@@ -167,7 +167,7 @@ function calcTargets(member, todayKey) {
     energy = Math.round((driBase.energy ?? 0) + (specialDelta.energy ?? 0));
   }
 
-  //4.たんぱく質・脂質・炭水化物はエネルギー比(13〜20%・20〜30%・50〜65%の中央)から g にする。食物繊維・カルシウム・鉄・食塩は dri.json の年齢・性別の値(妊娠中・授乳中は付加量を足す)。
+  //4.たんぱく質・脂質・炭水化物はエネルギー比(13〜20%・20〜30%・50〜65%の中央)からgにする。食物繊維・カルシウム・鉄・食塩は dri.json の年齢・性別の値(妊娠中・授乳中は付加量を足す)。
   const protein = round1((energy * 0.165) / 4);
   const fat = round1((energy * 0.25) / 9);
   const carbs = round1((energy * 0.575) / 4);
