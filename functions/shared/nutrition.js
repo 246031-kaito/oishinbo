@@ -247,8 +247,36 @@ function fillMissing(sum, missingMeals, target) {
  * 処理内容詳細：内部設計書 Ver.1.12「K02 nutrition.js」
  */
 function coverage(per1, lacking) {
-  throw new Error('未実装：coverage');
+  //重みを合計
+  let weightedTotal = 0;
+  //不足量を合計
+  let totalLacking = 0;
+
+  //不足している項目を取り出す
+  for(const key of Object.keys(lacking)){
+    //不足量を取得
+    const amount = lacking[key];
+    //不足していなければスキップ
+    if(amount <= 0) continue;
+
+    const ratio = Math.min(
+      //補完率を計算,per1 / lacking
+      (per1[key] ?? 0) / amount,
+      //最大を１に制限
+      1
+    );
+
+    //重みをつけて合計
+    weightedTotal += ratio * amount;
+    //不足量を合計
+    totalLacking += amount;
+  }
+
+    //不足していなければ0を返す
+    if(totalLacking === 0) return 0;
+
+    //加重平均を計算して%にして返す
+    return(weightedTotal / totalLacking) * 100;
 }
 
 export { NUTRIENTS, scale, sumDay, ratios, judge, score, coverage, fillMissing };
-
