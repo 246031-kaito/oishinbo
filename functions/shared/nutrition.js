@@ -210,8 +210,7 @@ target × MEAL_SHARE[その食事]
 4.食事ごとの割合を取得
 5.8項目の栄養素を処理
 6.sumに推定した栄養素を加算
-7.補完したことを記録
-8.結果を返す
+7.補完したことを記録して結果を返す
 */
 function fillMissing(sum, missingMeals, target) {
   //1.記録済みの食事数を確認
@@ -225,8 +224,19 @@ function fillMissing(sum, missingMeals, target) {
   //3.未記録の食事名を取得
   const meal = missingMeals[0];
 
-  
+  //4.食事ごとの割合を取得
+  const share = MEAL_SHARE[meal];
 
+  //5.8項目の栄養素を推定して合計に加算
+  for(const key of NUTRIENTS){
+    sum[key] += target[key] * share;
+  }
+
+  //7.補完したことを記録して結果を返す
+  return{
+    sum,
+    provisional:true
+  };
 }
 
 /**
@@ -237,8 +247,36 @@ function fillMissing(sum, missingMeals, target) {
  * 処理内容詳細：内部設計書 Ver.1.12「K02 nutrition.js」
  */
 function coverage(per1, lacking) {
-  throw new Error('未実装：coverage');
+  //重みを合計
+  let weightedTotal = 0;
+  //不足量を合計
+  let totalLacking = 0;
+
+  //不足している項目を取り出す
+  for(const key of Object.keys(lacking)){
+    //不足量を取得
+    const amount = lacking[key];
+    //不足していなければスキップ
+    if(amount <= 0) continue;
+
+    const ratio = Math.min(
+      //補完率を計算,per1 / lacking
+      (per1[key] ?? 0) / amount,
+      //最大を１に制限
+      1
+    );
+
+    //重みをつけて合計
+    weightedTotal += ratio * amount;
+    //不足量を合計
+    totalLacking += amount;
+  }
+
+    //不足していなければ0を返す
+    if(totalLacking === 0) return 0;
+
+    //加重平均を計算して%にして返す
+    return(weightedTotal / totalLacking) * 100;
 }
 
 export { NUTRIENTS, scale, sumDay, ratios, judge, score, coverage, fillMissing };
-
