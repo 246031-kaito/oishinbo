@@ -53,7 +53,25 @@ async function onSendInvite(memberId) {
   // 2. https://(サイト)/#/join?c=コード を表示し、13.I01（有効期限）を出す。
   const url = `${location.origin}${import.meta.env.BASE_URL}#/join?c=${result.code}`;
   invite.value = { memberId, code: result.code, expiresAt: result.expiresAt, url };
-  showInfo('13.I01');
+  const member = store.members.find((m) => m.id === memberId);
+  showInfo('13.I01', {
+    名前: member?.name ?? '家族',
+    コード: result.code,
+    日時: formatExpires(result.expiresAt),
+  });
+}
+/**
+ * 有効期限を「12月10日 15:30」の形にする（読めなければ「24時間後」）
+ * @param {string | number | { _seconds: number }} value
+ * @returns {string}
+ */
+function formatExpires(value) {
+  const ms = value && typeof value === 'object' && '_seconds' in value ? value._seconds * 1000 : value;
+  const d = new Date(ms);
+  if (Number.isNaN(d.getTime())) return '24時間後';
+  const hh = String(d.getHours()).padStart(2, '0');
+  const mm = String(d.getMinutes()).padStart(2, '0');
+  return `${d.getMonth() + 1}月${d.getDate()}日 ${hh}:${mm}`;
 }
 
 /**
@@ -111,23 +129,25 @@ async function onVacation() {
 }
 
 /**
- * ログアウト・アカウント削除
+ * ログアウト
  */
 async function onLogout() {
   // 1. confirm(13.W01) → AuthService.logout()。
-  // 2. AccountDeleteDialog.open()。
-  // AccountDeleteDialog を開くときは showAccountDeleteDialog.value = true; と書く（渡す値は <template> の <AccountDeleteDialog> に書く）
-  // TODO ここに書く
+  if (!(await confirm('13.W01'))) return; // キャンセルなら何もしない
+  try {
+    await AuthService.logout();
+    go('/login'); // ログアウトしたら、ログイン画面へ
+  } catch {
+    showError('E99');
+  }
 }
 
 /**
- * ログアウト・アカウント削除
+ * アカウント削除
  */
 async function onDeleteAccount() {
-  // 1. confirm(13.W01) → AuthService.logout()。
-  // 2. AccountDeleteDialog.open()。
-  // AccountDeleteDialog を開くときは showAccountDeleteDialog.value = true; と書く（渡す値は <template> の <AccountDeleteDialog> に書く）
-  // TODO ここに書く
+  // 2. AccountDeleteDialog.open()。（ダイアログを開くだけ。削除は P17 の onDelete が行う）
+  showAccountDeleteDialog.value = true;
 }
 </script>
 
