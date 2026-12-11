@@ -210,8 +210,7 @@ target × MEAL_SHARE[その食事]
 4.食事ごとの割合を取得
 5.8項目の栄養素を処理
 6.sumに推定した栄養素を加算
-7.補完したことを記録
-8.結果を返す
+7.補完したことを記録して結果を返す
 */
 function fillMissing(sum, missingMeals, target) {
   //1.記録済みの食事数を確認
@@ -225,8 +224,19 @@ function fillMissing(sum, missingMeals, target) {
   //3.未記録の食事名を取得
   const meal = missingMeals[0];
 
-  
+  //4.食事ごとの割合を取得
+  const share = MEAL_SHARE[meal];
 
+  //5.8項目の栄養素を推定して合計に加算
+  for(const key of NUTRIENTS){
+    sum[key] += target[key] * share;
+  }
+
+  //7.補完したことを記録して結果を返す
+  return{
+    sum,
+    provisional:true
+  };
 }
 
 /**
