@@ -39,6 +39,10 @@ export const store = reactive({
 });
 
 let unsubs = [];
+/** 読み込みの番号（新しい load が始まったら、古い load は途中でやめる。監視が二重にならないように） */
+let loadGen = 0;
+/** いちばん新しい load（古い load は、これが終わるのを待ってから終わる） */
+let current = null;
 let resolveReady;
 const readyPromise = new Promise((resolve) => { resolveReady = resolve; });
 
@@ -56,41 +60,75 @@ export default class AppStore {
 
   /**
    * 利用者・世帯・家族を読み込み、監視を始める
+   * 読み直しの間も前の値は残す（一瞬 null になると、ルーターのガードが会員登録の画面へ移してしまうため）
+   * 新しい load が始まったら古い load は途中でやめ、新しい load が終わるのを待ってから終わる
    * @param {import('firebase/auth').User} authUser
+   * @returns {Promise<void>}
    */
-  static async load(authUser) {
-    AppStore.clear();
-    store.authUser = { uid: authUser.uid, email: authUser.email, emailVerified: authUser.emailVerified };
-    // 管理者か（トークンの admin クレーム）
-    const token = await authUser.getIdTokenResult();
-    store.isAdmin = token.claims.admin === true;
-    // 1. users/{uid} を読む。householdId がなければここで終わる（世帯をまだ作っていない）
-    const userSnap = await getDoc(doc(db, 'users', authUser.uid));
-    store.user = userSnap.exists() ? { uid: authUser.uid, ...userSnap.data() } : { uid: authUser.uid };
-    const hid = store.user.householdId;
-    if (!hid) return;
-    // 2. 世帯と家族を監視する（ほかの人が変えても自動で最新になる）
-    await new Promise((resolve) => {
-      let first = 2; // 世帯と家族の両方を1回読んだら resolve
-      const done = () => { if (--first === 0) resolve(); };
-      unsubs.push(onSnapshot(doc(db, 'households', hid), (snap) => {
-        store.household = snap.exists() ? { id: hid, ...snap.data() } : null;
-        done();
-      }, done));
-      unsubs.push(onSnapshot(collection(db, 'households', hid, 'members'), (snap) => {
-        // 3. 年齢を足す。me は uid が同じ member
-        const today = todayKey();
-        store.members = snap.docs.map((d) => ({ id: d.id, ...d.data(), age: calcAge(d.data().birthDate, today) }));
-        store.me = store.members.find((m) => m.uid === authUser.uid) ?? null;
-        done();
-      }, done));
-    });
+  static load(authUser) {
+    // 別の人がログインしたときは、前の人の値を残さない
+    if (store.authUser && store.authUser.uid !== authUser.uid) AppStore.clear();
+    AppStore.#stopWatching();
+    const gen = loadGen;
+    const run = (async () => {
+      const stale = () => gen !== loadGen;
+      store.authUser = { uid: authUser.uid, email: authUser.email, emailVerified: authUser.emailVerified };
+      // 管理者か（トークンの admin クレーム）
+      const token = await authUser.getIdTokenResult();
+      if (stale()) return current;
+      store.isAdmin = token.claims.admin === true;
+      // 1. users/{uid} を読む。householdId がなければここで終わる（世帯をまだ作っていない）
+      const userRef = doc(db, 'users', authUser.uid);
+      const userSnap = await getDoc(userRef);
+      if (stale()) return current;
+      store.user = userSnap.exists() ? { uid: authUser.uid, ...userSnap.data() } : { uid: authUser.uid };
+      const hid = store.user.householdId ?? null;
+      // users/{uid} も監視する（ほかの端末で変えた設定を反映する）。世帯が変わったときは全部読み直す
+      unsubs.push(onSnapshot(userRef, (snap) => {
+        const next = snap.exists() ? { uid: authUser.uid, ...snap.data() } : { uid: authUser.uid };
+        if ((next.householdId ?? null) !== hid) {
+          AppStore.load(authUser).catch(() => {});
+          return;
+        }
+        store.user = next;
+      }, () => {}));
+      if (!hid) {
+        Object.assign(store, { household: null, members: [], me: null });
+        return undefined;
+      }
+      // 2. 世帯と家族を監視する（ほかの人が変えても自動で最新になる）
+      await new Promise((resolve) => {
+        let first = 2; // 世帯と家族の両方を1回読んだら resolve
+        const done = () => { if (--first === 0) resolve(); };
+        unsubs.push(onSnapshot(doc(db, 'households', hid), (snap) => {
+          store.household = snap.exists() ? { id: hid, ...snap.data() } : null;
+          done();
+        }, done));
+        unsubs.push(onSnapshot(collection(db, 'households', hid, 'members'), (snap) => {
+          // 3. 年齢を足す。me は uid が同じ member
+          const today = todayKey();
+          store.members = snap.docs.map((d) => ({ id: d.id, ...d.data(), age: calcAge(d.data().birthDate, today) }));
+          store.me = store.members.find((m) => m.uid === authUser.uid) ?? null;
+          done();
+        }, done));
+      });
+      return undefined;
+    })();
+    current = run;
+    return run;
+  }
+
+  /** 監視を止め、動いている load を古いものにする（値は残す） */
+  static #stopWatching() {
+    loadGen++;
+    unsubs.forEach((stop) => stop());
+    unsubs = [];
   }
 
   /** ログアウト時に消す */
   static clear() {
-    unsubs.forEach((stop) => stop());
-    unsubs = [];
+    AppStore.#stopWatching();
+    current = null;
     Object.assign(store, { authUser: null, user: null, household: null, members: [], me: null, isAdmin: false });
   }
 }

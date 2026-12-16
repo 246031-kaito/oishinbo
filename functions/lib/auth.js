@@ -35,7 +35,7 @@ async function verifyRequest(req, options = {}) {
   // 3. users/{uid} から世帯を取り、自分の member を探す
   const uid = decoded.uid;
   const userSnap = await db.doc(`users/${uid}`).get();
-  const householdId = userSnap.get('householdId') ?? null;
+  let householdId = userSnap.get('householdId') ?? null;
   let member = null;
   let household = null;
   if (householdId) {
@@ -45,6 +45,13 @@ async function verifyRequest(req, options = {}) {
     ]);
     member = memberSnap.empty ? null : { id: memberSnap.docs[0].id, ...memberSnap.docs[0].data() };
     household = householdSnap.exists ? householdSnap.data() : null;
+    // 世帯から外された（自分の member がない）・世帯がもうないときは、世帯に入っていないものとして扱う
+    // （users/{uid}.householdId だけが残っていても、その世帯の API を使えないようにする）
+    if (!member || !household) {
+      householdId = null;
+      member = null;
+      household = null;
+    }
   }
   // 2. メールアドレスの確認（Google でログインした人は確認済み）
   const emailVerified = decoded.email_verified === true;

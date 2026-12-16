@@ -97,8 +97,9 @@ function wrap(name, fn, options = {}) {
       if (begun && !ctx.finished) await db.doc(requestPath(ctx)).set({ status: 'done', result: data, doneAt: new Date() });
       res.status(200).json(ok(data));
     } catch (e) {
-      // 5. 受付の記録（running）を消す（同じ番号で送り直せる）。本体が done を書いたあと（ctx.finished）は消さない
-      if (begun && !ctx.finished) await db.doc(requestPath(ctx)).delete().catch(() => {});
+      // 5. 受付の記録（running）を消す（同じ番号で送り直せる）。本体が done を書き終えていれば消さない
+      //    ctx.finished は「done を書く予定に入れた」だけで、commit が失敗したときも true なので、記録そのものを読んで決める
+      if (begun) await releaseRequest(ctx);
       if (e instanceof ApiError) {
         status = e.status;
         code = e.code;
@@ -185,7 +186,23 @@ async function beginRequest(ctx, name) {
 function finishRequest(txOrBatch, ctx, result) {
   if (!ctx.requestId || !ctx.uid) return;
   txOrBatch.set(db.doc(requestPath(ctx)), { status: 'done', result: result ?? {}, doneAt: new Date() });
-  ctx.finished = true;
+  ctx.finished = true; // 成功したときに wrap が done を二重に書かないための印（失敗したときは releaseRequest が記録を読んで決める）
+}
+
+/**
+ * 失敗したときに受付の記録を片付ける（running なら消す。done なら残して、送り直しに前の結果を返す）
+ * 読めなかったときは消さない（二重に処理するより、90秒（REQUEST_TTL_MS）待って送り直してもらう方が安全）
+ * @param {Object} ctx
+ * @returns {Promise<void>}
+ */
+async function releaseRequest(ctx) {
+  try {
+    const ref = db.doc(requestPath(ctx));
+    const snap = await ref.get();
+    if (snap.exists && snap.get('status') !== 'done') await ref.delete();
+  } catch (e) {
+    log('WARN', { fn: 'releaseRequest', requestId: ctx.requestId, uid: ctx.uid, msg: '受付の記録を片付けられなかった（90秒で切れる）', error: String(e?.message ?? e) });
+  }
 }
 
 /** 残りの持ち時間（ミリ秒） */
