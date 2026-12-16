@@ -1,16 +1,20 @@
 /**
  * L04 gemini.js — Gemini API の呼び出し
- * 内部設計書 Ver.1.12「L04 gemini.js」のひな形。中身はシートの「処理内容詳細」を見て書く。
+ * 内部設計書 Ver.1.12「L04 gemini.js」の実装。
  *
- * 処理概要：Gemini API を呼び、決められた JSON の形で答えを受け取る。1回8秒・呼び出し元が決めた締め切り（持ち時間が終わる3秒前）までの時間の上限、使用回数の上限（無料枠）の管理、上限に引っかかったときに「使えない」と知らせる処理をまとめる。SDK は @google/genai を使う（以前の @google/generative-ai はサポートが終わっている）。無料枠では送った内容が Google のサービス改善に使われることがあるため、名前・アレルギー・体重などの個人の情報は送らず、食品名・栄養の数値・条件だけを送る。
+ * 処理概要：Gemini API を呼び、決められた JSON の形で答えを受け取る。1回8秒・呼び出し元が決めた締め切り（持ち時間が終わる3秒前）までの時間の上限、使用回数の上限（無料枠）の管理、上限に引っかかったときに「使えない」と知らせる処理をまとめる。SDK は @google/genai を使う（以前の @google/generative-ai はサポートが終わっている）。無料枠では送った内容が Google のサービス改善に使われることがあるため、個人情報は呼び出し元も守る（名前・アレルギー・体重などは送らず、食品名・栄養の数値・条件だけを送る）。日付の取得は K01（dateJst.js）を使う。
  *
- * 使うシート：L01 admin.js、L03 http.js
+ * 使うシート：L01 admin.js、L03 http.js、K01 dateJst.js
  * 使われているシート：F04 createMenu.js、F06 recordMeal.js、F10 dailyBatch.js
- * 利用するモジュール（実装するときに import する）：@google/genai（Google Gen AI SDK）, admin.js, http.js（log）
+ * 利用するモジュール：@google/genai（Google Gen AI SDK）, admin.js, http.js（log）, ../shared/dateJst.js（todayKey）
  * 実行環境：Cloud Functions for Firebase（2nd gen・Node.js 22・asia-northeast1）
  */
 
+import { GoogleGenAI } from '@google/genai';
 import { defineSecret, defineString, defineInt } from 'firebase-functions/params';
+import { db, FieldValue } from './admin.js';
+import { log } from './http.js';
+import { todayKey } from '../shared/dateJst.js';
 
 /** Gemini の API キー（シークレット）。index.js で、Gemini を使う関数（F04・F06・F10）の secrets に入れる */
 export const GEMINI_API_KEY = defineSecret('GEMINI_API_KEY');
@@ -18,63 +22,173 @@ export const GEMINI_API_KEY = defineSecret('GEMINI_API_KEY');
 export const GEMINI_MODEL = defineString('GEMINI_MODEL');
 /** 1日に呼ぶ回数の上限（functions/.env の GEMINI_DAILY_LIMIT） */
 export const GEMINI_DAILY_LIMIT = defineInt('GEMINI_DAILY_LIMIT', { default: 200 });
-// 使い方：new GeminiClient(GEMINI_API_KEY.value())。.value() は関数が動いている間（handler の中）だけ呼べる
+
+/** AI が使えないときのエラー（呼び出し元は簡易献立・後で計算に切り替える） */
+export class UnavailableError extends Error {
+  constructor(message = 'Gemini API is unavailable') {
+    super(message);
+    this.name = 'UnavailableError';
+  }
+}
 
 export default class GeminiClient {
-  /**
-   * new GoogleGenAI({ apiKey })
-   * @type {GoogleGenAI}
-   */
+  /** @type {GoogleGenAI} */
   #ai;
-
-  /**
-   * モデル名はコードに書かない。Google AI Studio で無料枠のある Flash・Flash-Lite 系の今のモデルを選んで入れる（モデルは1〜2年で終わるため）
-   * @type {string}
-   * 初期値：GEMINI_MODEL（functions/.env。defineString）
-   */
-  #model;
-
-  /**
-   * 1日に呼ぶ回数の上限。AI Studio のレート制限の画面に出る1日の回数（RPD）より少なくする
-   * @type {number}
-   * 初期値：GEMINI_DAILY_LIMIT（functions/.env。defineInt・なければ 200）
-   */
-  #DAILY_LIMIT;
-
-  /**
-   * 1回の上限。deadline までの残りのほうが短ければそちら
-   * @type {number}
-   * readonly（書きかえない）
-   */
+  /** 1回の上限（ミリ秒） */
   static #TIMEOUT_MS = 8000;
+  /** 初回呼び出しに必要な最低残り時間（ミリ秒） */
+  static #MIN_CALL_MS = 3000;
+  /** リトライに必要な最低残り時間（ミリ秒） */
+  static #MIN_RETRY_MS = 4000;
 
   /**
    * @param {string} apiKey GEMINI_API_KEY（シークレット。defineSecret）
    */
   constructor(apiKey) {
+    this.#ai = new GoogleGenAI({ apiKey });
+  }
+
+  /** @returns {string} */
+  get #model() {
+    return GEMINI_MODEL.value();
+  }
+
+  /** @returns {number} */
+  get #DAILY_LIMIT() {
+    return GEMINI_DAILY_LIMIT.value();
   }
 
   /**
    * JSON で答えをもらう
    * @param {string} prompt
    * @param {Object} schema （responseSchema）
-   * @param {Object} options （deadline：打ち切る時刻。呼び出し元が ctx.deadline − 3秒を渡す）
+   * @param {Object} [options] （deadline：打ち切る時刻。呼び出し元が ctx.deadline − 3秒を渡す）
    * @returns {Promise<Object>}
-   * @throws UnavailableError（AIが使えない）
-   * try - catch：GoogleGenerativeAIError・SyntaxError・AbortError（時間切れ）→ やり直しまたは UnavailableError
-   * 処理内容詳細：内部設計書 Ver.1.12「L04 gemini.js」
+   * @throws {UnavailableError}
    */
-  async generateJson(prompt, schema, options) {
-    throw new Error('未実装：GeminiClient.generateJson');
+  async generateJson(prompt, schema, options = {}) {
+    // 1. 回数上限の確認と確保（呼ぶ前に数える）
+    await this.#reserve();
+
+    const deadline = options.deadline ?? Date.now() + GeminiClient.#TIMEOUT_MS;
+
+    // 2. 最大2回試行（初回 + deadlineまで MIN_RETRY_MS 以上残っていれば1回だけリトライ）
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const remainingMs = deadline - Date.now();
+
+      // 2回目（やり直し）のとき、残りが MIN_RETRY_MS 未満なら WARN を出して打ち切る
+      if (attempt === 1 && remainingMs < GeminiClient.#MIN_RETRY_MS) {
+        log('WARN', {
+          fn: 'GeminiClient.generateJson',
+          msg: `Insufficient remaining time for retry (remainingMs=${remainingMs})`,
+        });
+        throw new UnavailableError('Gemini API timeout (insufficient remaining time)');
+      }
+      // 初回でも残り時間が MIN_CALL_MS 未満なら呼ばずに打ち切る
+      if (remainingMs < GeminiClient.#MIN_CALL_MS) {
+        log('WARN', {
+          fn: 'GeminiClient.generateJson',
+          msg: `Deadline exceeded before call (remainingMs=${remainingMs})`,
+        });
+        throw new UnavailableError('Gemini API timeout (deadline exceeded)');
+      }
+
+      const timeoutMs = Math.min(GeminiClient.#TIMEOUT_MS, remainingMs);
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), timeoutMs);
+
+      try {
+        const response = await this.#ai.models.generateContent({
+          model: this.#model,
+          contents: prompt,
+          config: {
+            responseMimeType: 'application/json',
+            responseSchema: schema,
+            abortSignal: controller.signal,
+          },
+        });
+
+        // 3. 結果を JSON.parse する
+        const text = response?.text ?? '';
+        return JSON.parse(text);
+      } catch (e) {
+        const status = e?.status ?? e?.code;
+
+        // 4. 429（回数制限）・503（混雑/停止）は即座に UnavailableError
+        if (status === 429 || status === 503) {
+          log('WARN', {
+            fn: 'GeminiClient.generateJson',
+            status,
+            msg: String(e?.message ?? e),
+          });
+          throw new UnavailableError(`Gemini API rate limit or unavailable (${status})`);
+        }
+
+        // JSONの形が違う（SyntaxError）または時間切れ（AbortError）はリトライ対象（時間判定は次の周回の先頭で行う）
+        const isRetryable = e instanceof SyntaxError || e?.name === 'AbortError' || controller.signal.aborted;
+        if (isRetryable && attempt === 0) {
+          log('WARN', {
+            fn: 'GeminiClient.generateJson',
+            status,
+            msg: `Retrying Gemini API call: ${String(e?.message ?? e)}`,
+          });
+          continue;
+        }
+
+        log('ERROR', {
+          fn: 'GeminiClient.generateJson',
+          status,
+          msg: String(e?.message ?? e),
+        });
+        throw new UnavailableError(`Gemini API failed: ${e?.message ?? e}`);
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
+    throw new UnavailableError('Gemini API failed after retry');
   }
 
   /**
    * 使用回数を確認してから1回分を確保する
    * @returns {Promise<void>}
-   * @throws UnavailableError
-   * 処理内容詳細：内部設計書 Ver.1.12「L04 gemini.js」
+   * @throws {UnavailableError}
    */
   async #reserve() {
-    throw new Error('未実装：GeminiClient.reserve');
+    const ref = db.collection('usage').doc(todayKey());
+    const limit = this.#DAILY_LIMIT;
+
+    try {
+      await db.runTransaction(async (tx) => {
+        const snap = await tx.get(ref);
+        const count = snap.exists ? (snap.data()?.count ?? 0) : 0;
+
+        if (count >= limit) {
+          log('WARN', {
+            fn: 'GeminiClient.reserve',
+            msg: `Daily Gemini API limit reached (count=${count}, limit=${limit})`,
+          });
+          throw new UnavailableError('Daily Gemini API limit reached');
+        }
+
+        tx.set(
+          ref,
+          {
+            count: count + 1,
+            updatedAt: FieldValue.serverTimestamp(),
+          },
+          { merge: true }
+        );
+      });
+    } catch (e) {
+      if (e instanceof UnavailableError) {
+        throw e;
+      }
+      log('ERROR', {
+        fn: 'GeminiClient.reserve',
+        msg: String(e?.message ?? e),
+      });
+      throw new UnavailableError(`Failed to reserve Gemini API usage: ${e?.message ?? e}`);
+    }
   }
 }

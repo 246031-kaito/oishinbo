@@ -114,16 +114,23 @@ async function onRerunMonthly(month) {
       <!-- No.3 reportTable：通報の一覧  種類・投稿した人・内容・通報の理由・通報数  表示するデータ：reports[] -->
       <!-- ↓ くり返し：reportTableList の数だけ並べる（v-for）。row が1件分、index が番号（0 から） -->
       <div class="list">
-        <div v-for="(row, index) in reportTableList" :key="index" class="list-row">{{ row }}</div>
+        <div v-for="(row, index) in reportTableList" :key="index" class="list-row" :class = "{ 'is-active' : selectedTargetPath === row.targetPath }" @click = "selectedTargetPath = row.targetPath">{{ row.kind ? '${row.kind} / ${row.author} / ${row.content} / ${row.reason} / ${row.count}件' : row }}</div>
       </div>
 
       <!-- No.4 hideButton：非表示にする -->
       <!-- TODO targetPath に渡す値を入れる -->
-      <button type="button" class="btn btn-outline" :disabled="busy" @click="onModerate(null, 'hide')">非表示にする</button>
+      <button type="button" class="btn btn-outline" :disabled="busy" @click="onModerate(selectedTargetPath, 'hide')">非表示にする</button>
 
       <!-- No.5 okLink：問題なし -->
       <!-- TODO targetPath に渡す値を入れる -->
-      <button type="button" class="btn btn-link" :disabled="busy" @click="onModerate(null, 'ok')">問題なし</button>
+      <button type="button" class="btn btn-link" :disabled="busy" @click="onModerate(selectedTargetPath, 'ok')">問題なし</button>
+
+      <!-- 定期処理の状態・月の集計のやり直し -->
+       <div class = "list">
+        <div v-for = "(run, index) in batchRunList" :key = "index" class = "list-row" :style = "run.status !== 'done' ? 'color : red;' : ''">{{ run.id }} : {{ run.status }}</div>
+        <select v-model = "rerunMonth" :disabled = "busy"><option v-for = "m in monthOptions" :key = "m" :value = "m">{{ m }}</option></select>
+        <button type = "button" class = "btn btn-outline" :disabled = "busy" @click = "onRerunMonthly(rerunMonth)">集計をやり直す</button>
+       </div>
     </section>
   </div>
 </template>

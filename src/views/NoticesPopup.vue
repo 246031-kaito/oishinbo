@@ -79,7 +79,16 @@ function close() {
     <!-- No.3 noticeList：お知らせの一覧  アイコン・内容・時刻。未読は背景に色  表示するデータ：notices[] -->
     <!-- ↓ くり返し：noticeList の数だけ並べる（v-for）。row が1件分、index が番号（0 から） -->
     <div class="list">
-      <div v-for="(row, index) in noticeList" :key="index" class="list-row">{{ row }}</div>
+      <div v-for="(row, index) in noticeList" :key="index" :class="['list-row' , { 'is-unread' : row && typeof row === 'object' && !(row.readBy || []).includes(store.user?.uid)}]"
+      @click = "row && typeof row === 'object' && onOpenNotice(row)"
+      >
+      <template v-if = "row && typeof row === 'object'">
+        <span>{{ row.icon }}</span>
+        <span>{{ row.body || row.message || row.title }}</span>
+        <span class = "muted">{{ row.createdAtText || row.createdAt }}</span>
+      </template>
+      <template v-else>{{ row }}</template>
+      </div>
     </div>
 
     <button type="button" class="btn btn-outline btn-sm" @click="close">閉じる</button>

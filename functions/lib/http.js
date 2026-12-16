@@ -97,8 +97,8 @@ function wrap(name, fn, options = {}) {
       if (begun && !ctx.finished) await db.doc(requestPath(ctx)).set({ status: 'done', result: data, doneAt: new Date() });
       res.status(200).json(ok(data));
     } catch (e) {
-      // 5. 受付の記録（running）を消す（同じ番号で送り直せる）
-      if (begun) await db.doc(requestPath(ctx)).delete().catch(() => {});
+      // 5. 受付の記録（running）を消す（同じ番号で送り直せる）。本体が done を書いたあと（ctx.finished）は消さない
+      if (begun && !ctx.finished) await db.doc(requestPath(ctx)).delete().catch(() => {});
       if (e instanceof ApiError) {
         status = e.status;
         code = e.code;

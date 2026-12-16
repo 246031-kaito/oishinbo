@@ -4,7 +4,7 @@
   内部設計書 Ver.1.12「P15」
 
   処理概要：家族管理（追加・招待リンク）、家族と食事の設定、アカウントと通知、ログアウト、アカウント削除を行う。家族管理と健康の変化の設定はホストのみ。（外部設計書：13 設定画面）
-  呼ぶ API：F03 invite.js
+  呼ぶ API：F02 saveMember.js, F03 invite.js
 
   書き方：「Vue の画面の書き方」ガイド。見本は views/LoginView.vue（P01）
   ・<template> の HTML は外部設計書の項目を見本として並べてある。{{ }} でデータを出し、@click でボタンと関数をつなぐ
@@ -13,27 +13,26 @@
 -->
 <script setup>
 // ---- 使う部品を読み込む（import）
-import { ref, reactive } from 'vue';
+import { ref, reactive, computed, watch } from 'vue';
 import { usePage } from '@/composables/usePage.js';          // 画面の共通処理（メッセージ・エラー・API・画面の移動）
 import { store } from '@/services/appStore.js';            // ログイン中の人・世帯・家族（store.isHost など）
 import AuthService from '@/services/authService.js';        // ログイン・会員登録
 import AccountDeleteDialog from '@/views/AccountDeleteDialog.vue';// AccountDeleteDialog
-// Firestore を直接読むときは、次の2行の // を外して、使う関数を { } に書く（ガイドの「Firestore を読む」）
-// import { db } from '@/services/firebaseClient.js';
-// import { doc, collection, query, where, orderBy, getDoc, getDocs } from 'firebase/firestore';
+import { db } from '@/services/firebaseClient.js';          // Firestore（設定の保存）
+import { doc, updateDoc } from 'firebase/firestore';
 
 // usePage() で使えるもの：message・messageType・errors・busy・showError・showInfo・clearMessage・setErrors・toast・confirm・submit・call・watchFirestore・go・params（使うものを { } に足す）
-const { message, messageType, busy, submit, go } = usePage();
+const { message, messageType, busy, submit, showError, showInfo, confirm, toast, go } = usePage();
 
 // ---- 画面のデータ（ここを変えると、画面の表示も自動で変わる）
-/** 入力欄の値。テンプレートの v-model で入力欄とつながる */
+/** 入力欄の値。保存済みの設定から初期値を決める（設定がなければ、お知らせ・がんばりグラフはオン、管理メンバーはオフ） */
 const form = reactive({
-  noticeToggle: true, // お知らせを表示する
-  progressChartToggle: true, // 健康の変化を表示する
-  includeManagedToggle: false, // 管理メンバーも健康の変化に表示する
+  noticeToggle: store.user?.settings?.showNotice !== false, // お知らせを表示する
+  progressChartToggle: store.household?.settings?.showProgress !== false, // がんばりグラフを表示する
+  includeManagedToggle: store.household?.settings?.progressIncludeManaged === true, // 管理メンバーもグラフに表示する
 });
 
-/** 作った招待リンク @type {Object | null} */
+/** 作った招待リンク { memberId, code, expiresAt, url } @type {Object | null} */
 const invite = ref(null);
 
 /** 家族管理 に並べるデータ（今は見本が1つだけ入っている）。表示するデータ：members[] */
@@ -42,6 +41,30 @@ const memberCardsList = ref(['家族管理（見本）']);
 /** AccountDeleteDialog を開いているか（true にすると開く） */
 const showAccountDeleteDialog = ref(false);
 
+// ---- 長期休みの入力データ（lunchType が school / nursery の家族だけ対象）
+const schoolMembers = computed(() =>
+  (store.members ?? []).filter((m) => m.lunchType === 'school' || m.lunchType === 'nursery')
+);
+
+/** 長期休みパネルを開いているか */
+const showVacationForm = ref(false);
+/** 選択中のメンバーID一覧（最初は対象全員にチェックを入れる） */
+const selectedVacationMemberIds = ref([]);
+/** 追加する長期休みの開始日・終了日 */
+const vacationForm = reactive({
+  from: '',
+  to: '',
+});
+
+// 対象の家族の顔ぶれが変わったときだけ、全員にチェックを入れ直す（期間を保存しただけでは戻さない）
+watch(
+  () => schoolMembers.value.map((m) => m.id).join(','),
+  () => {
+    selectedVacationMemberIds.value = schoolMembers.value.map((m) => m.id);
+  },
+  { immediate: true }
+);
+
 // ---- ボタンを押したときの動き（関数）
 /**
  * 招待リンクを送る
@@ -49,74 +72,145 @@ const showAccountDeleteDialog = ref(false);
  */
 async function onSendInvite(memberId) {
   // 1. submit("invite", { action: "issue", memberId })。
-  // 2. https://(サイト)/#/join?c=コード を表示し、13.I01（有効期限）を出す。
-
-  // ▼ サーバーの API「invite」を呼ぶ（送る項目は内部設計書「API入出力項目」の invite）
-  //   submit は受付番号を付けて送り、時間切れでも二重に処理されない。失敗したらメッセージを出して null を返す
-  const result = await submit('invite', {
-    action: 'issue',
-    // memberId: ,  ← 送る値を入れる
-  });
+  const result = await submit('invite', { action: 'issue', memberId });
   if (!result) return; // 失敗したとき（メッセージはもう出ている）
-  // TODO 成功したとき：result を使って画面のデータを変える
+  // 2. https://(サイト)/#/join?c=コード を表示し、13.I01（有効期限）を出す。
+  const url = `${location.origin}${import.meta.env.BASE_URL}#/join?c=${result.code}`;
+  invite.value = { memberId, code: result.code, expiresAt: result.expiresAt, url };
+  const member = store.members.find((m) => m.id === memberId);
+  showInfo('13.I01', {
+    名前: member?.displayName ?? member?.name ?? '家族',
+    コード: result.code,
+    日時: formatExpires(result.expiresAt),
+  });
 }
 
 /**
- * コピー・LINEで送る
+ * 有効期限を「12月10日 15:30」の形にする（読めなければ「24時間後」）
+ * @param {string | number | { _seconds: number }} value
+ * @returns {string}
+ */
+function formatExpires(value) {
+  const ms = value && typeof value === 'object' && '_seconds' in value ? value._seconds * 1000 : value;
+  const d = new Date(ms);
+  if (Number.isNaN(d.getTime())) return '24時間後';
+  const hh = String(d.getHours()).padStart(2, '0');
+  const mm = String(d.getMinutes()).padStart(2, '0');
+  return `${d.getMonth() + 1}月${d.getDate()}日 ${hh}:${mm}`;
+}
+
+/**
+ * コピーする
  */
 async function onCopy() {
+  if (!invite.value) return;
   // 1. navigator.clipboard.writeText(リンク) → 13.I02。
-  // 2. LINE は https://line.me/R/msg/text/?（案内文＋リンクを encodeURIComponent）を開く。使えなければコピーと同じ。
-  // TODO ここに書く
+  try {
+    await navigator.clipboard.writeText(invite.value.url);
+    toast('13.I02');
+  } catch {
+    showError('E99');
+  }
 }
 
 /**
- * コピー・LINEで送る
+ * LINEで送る
  */
 async function onLine() {
-  // 1. navigator.clipboard.writeText(リンク) → 13.I02。
+  if (!invite.value) return;
   // 2. LINE は https://line.me/R/msg/text/?（案内文＋リンクを encodeURIComponent）を開く。使えなければコピーと同じ。
-  // TODO ここに書く
+  const text = `おいしん坊に参加してください。\n${invite.value.url}`;
+  const opened = window.open(`https://line.me/R/msg/text/?${encodeURIComponent(text)}`, '_blank');
+  if (!opened) await onCopy();
 }
 
 /**
  * 切り替えを保存する
- * @param {string} key
+ * @param {string} key 'showNotice' | 'showProgress' | 'progressIncludeManaged'
  * @param {boolean} value
  */
 async function onToggle(key, value) {
-  // 1. お知らせを表示する → users/{uid}.settings.showNotice。
-  // 2. 健康の変化を表示する・管理メンバーも表示 → households/{id}.settings（ホストのみ。セキュリティルールでも確認）。
-  // TODO ここに書く
+  try {
+    if (key === 'showNotice') {
+      // 1. お知らせを表示する → users/{uid}.settings.showNotice。
+      await updateDoc(doc(db, 'users', store.authUser.uid), { 'settings.showNotice': value });
+    } else {
+      // 2. がんばりグラフを表示する・管理メンバーも表示 → households/{id}.settings（ホストのみ。セキュリティルールでも確認）。
+      if (!store.isHost) return;
+      await updateDoc(doc(db, 'households', store.household.id), { [`settings.${key}`]: value });
+    }
+  } catch {
+    showError('E99'); // 保存できなかった（ルールで断られた・通信が切れたなど）
+  }
 }
 
 /**
- * 長期休みの期間
+ * 長期休みの期間を追加保存する
  */
 async function onVacation() {
+  if (!vacationForm.from || !vacationForm.to) return;
   // 1. 終了日が開始日より前なら 13.E01。
-  // 2. 対象の家族の vacations に保存する（saveMember）。
-  // TODO ここに書く
+  if (vacationForm.to < vacationForm.from) {
+    showError('13.E01');
+    return;
+  }
+  if (selectedVacationMemberIds.value.length === 0) return;
+
+  // 2. チェックした家族ごとに、既存の vacations に新しい期間を足して saveMember を呼ぶ。
+  const newPeriod = { from: vacationForm.from, to: vacationForm.to };
+  for (const memberId of selectedVacationMemberIds.value) {
+    const member = schoolMembers.value.find((m) => m.id === memberId);
+    if (!member) continue;
+    const currentVacations = Array.isArray(member.vacations) ? member.vacations : [];
+    if (currentVacations.some((v) => v.from === newPeriod.from && v.to === newPeriod.to)) continue; // 同じ期間はもう入っている
+    const nextVacations = [...currentVacations, newPeriod].sort((a, b) => a.from.localeCompare(b.from)); // 日付の順に並べる
+    const res = await submit('saveMember', {
+      action: 'update',
+      memberId,
+      vacations: nextVacations,
+    });
+    if (!res) return; // 失敗時は submit 側でエラー表示済み
+  }
+
+  vacationForm.from = '';
+  vacationForm.to = '';
 }
 
 /**
- * ログアウト・アカウント削除
+ * 登録済みの長期休み期間を1件削除する
+ * @param {Object} member
+ * @param {number} index
+ */
+async function onRemoveVacation(member, index) {
+  const currentVacations = Array.isArray(member.vacations) ? member.vacations : [];
+  const nextVacations = currentVacations.filter((_, i) => i !== index);
+  await submit('saveMember', {
+    action: 'update',
+    memberId: member.id,
+    vacations: nextVacations,
+  });
+}
+
+/**
+ * ログアウト
  */
 async function onLogout() {
   // 1. confirm(13.W01) → AuthService.logout()。
-  // 2. AccountDeleteDialog.open()。
-  // AccountDeleteDialog を開くときは showAccountDeleteDialog.value = true; と書く（渡す値は <template> の <AccountDeleteDialog> に書く）
-  // TODO ここに書く
+  if (!(await confirm('13.W01'))) return; // キャンセルなら何もしない
+  try {
+    await AuthService.logout();
+    go('/login'); // ログアウトしたら、ログイン画面へ
+  } catch {
+    showError('E99');
+  }
 }
 
 /**
- * ログアウト・アカウント削除
+ * アカウント削除
  */
 async function onDeleteAccount() {
-  // 1. confirm(13.W01) → AuthService.logout()。
-  // 2. AccountDeleteDialog.open()。
-  // AccountDeleteDialog を開くときは showAccountDeleteDialog.value = true; と書く（渡す値は <template> の <AccountDeleteDialog> に書く）
-  // TODO ここに書く
+  // 2. AccountDeleteDialog.open()。（ダイアログを開くだけ。削除は P17 の onDelete が行う）
+  showAccountDeleteDialog.value = true;
 }
 </script>
 
@@ -129,7 +223,7 @@ async function onDeleteAccount() {
       <button type="button" class="btn btn-outline" @click="go('/member')">家族を追加</button>
 
       <!-- No.2 sendInviteLinkButton：招待リンクを送る  ホストのみ -->
-      <!-- TODO memberId に渡す値を入れる -->
+      <!-- TODO memberId に渡す値を入れる（家族のカードごとに付けるときに直す。今は動きの確認用） -->
       <button type="button" class="btn btn-primary" :disabled="busy" @click="onSendInvite(null)">招待リンクを送る</button>
 
       <!-- No.3 memberCards：家族管理  名前・種類（ホスト・ファミリー・管理メンバー）・年齢（生年月日から計算）・目標・アレルギー・給食  表示するデータ：members[] -->
@@ -142,17 +236,60 @@ async function onDeleteAccount() {
       <!-- TODO 「家族のカード（›）」を押したときの動き（@click）を書く -->
       <button type="button" class="btn btn-link">家族のカード（›）</button>
 
-      <!-- No.5 inviteLinkBox：ゆい用の招待リンク（例：oishinbo.app/j/7QK）  有効期限（24時間）を表示  表示するデータ：invite.code -->
-      <p class="muted">ゆい用の招待リンク（例：oishinbo.app/j/7QK）</p>
+      <!-- No.5 inviteLinkBox：招待リンク  有効期限（24時間）を表示  表示するデータ：invite.url -->
+      <p v-if="invite" class="muted">招待リンク：{{ invite.url }}（24時間有効）</p>
 
       <!-- No.6 lineButton：LINEで送る  LINEのアプリを開いてリンクを送る -->
-      <button type="button" class="btn btn-outline" @click="onLine">LINEで送る</button>
+      <button type="button" class="btn btn-outline" :disabled="!invite" @click="onLine">LINEで送る</button>
 
       <!-- No.7 copyButton：⧉ コピー  リンクをコピーする -->
-      <button type="button" class="btn btn-outline" @click="onCopy">⧉ コピー</button>
+      <button type="button" class="btn btn-outline" :disabled="!invite" @click="onCopy">⧉ コピー</button>
 
       <!-- No.8 vacationItem：長期休みの期間  夏休み・冬休みの開始日と終了日 -->
-      <button type="button" class="btn btn-outline" @click="onVacation">長期休みの期間</button>
+      <button type="button" class="btn btn-outline" @click="showVacationForm = !showVacationForm">長期休みの期間</button>
+
+      <div v-if="showVacationForm" class="card stack">
+        <p v-if="schoolMembers.length === 0" class="muted">給食のある家族がいません</p>
+        <template v-else>
+          <!-- 対象の家族（最初は全員にチェック済み） -->
+          <div class="stack">
+            <label v-for="m in schoolMembers" :key="m.id" class="checkbox">
+              <input v-model="selectedVacationMemberIds" type="checkbox" :value="m.id">
+              {{ m.displayName ?? m.name }}（{{ m.lunchType === 'school' ? '学校' : '保育園' }}）
+            </label>
+          </div>
+
+          <!-- 開始日・終了日の入力 -->
+          <label class="stack">
+            <span>開始日</span>
+            <input v-model="vacationForm.from" type="date" class="input">
+          </label>
+          <label class="stack">
+            <span>終了日</span>
+            <input v-model="vacationForm.to" type="date" class="input">
+          </label>
+
+          <button
+            type="button"
+            class="btn btn-primary"
+            :disabled="busy || !vacationForm.from || !vacationForm.to || selectedVacationMemberIds.length === 0"
+            @click="onVacation"
+          >
+            期間を追加する
+          </button>
+
+          <!-- 登録済みの長期休み一覧（削除ボタン付き） -->
+          <div v-for="m in schoolMembers" :key="`${m.id}-vacations`" class="stack">
+            <template v-if="Array.isArray(m.vacations) && m.vacations.length > 0">
+              <p class="muted">{{ m.displayName ?? m.name }}の登録済み期間</p>
+              <div v-for="(v, idx) in m.vacations" :key="idx" class="list-row">
+                <span>{{ v.from }} 〜 {{ v.to }}</span>
+                <button type="button" class="btn btn-link" :disabled="busy" @click="onRemoveVacation(m, idx)">削除</button>
+              </div>
+            </template>
+          </div>
+        </template>
+      </div>
 
       <!-- No.9 schoolLunchItem：給食の自動記録 -->
       <!-- TODO 「給食の自動記録」を押したときの動き（@click）を書く -->
@@ -167,20 +304,23 @@ async function onDeleteAccount() {
 
       <!-- No.12 noticeToggle：お知らせを表示する  初期値：オン -->
       <label class="checkbox">
-        <input id="noticeToggle" v-model="form.noticeToggle" type="checkbox" class="toggle">
+        <input id="noticeToggle" v-model="form.noticeToggle" type="checkbox" class="toggle"
+          @change="onToggle('showNotice', form.noticeToggle)">
         お知らせを表示する
       </label>
 
-      <!-- No.13 progressChartToggle：健康の変化を表示する  ホストのみ。家族全員の画面に表示  初期値：オン -->
+      <!-- No.13 progressChartToggle：がんばりグラフを表示する  ホストのみ。家族全員の画面に表示  初期値：オン -->
       <label class="checkbox">
-        <input id="progressChartToggle" v-model="form.progressChartToggle" type="checkbox" class="toggle">
-        健康の変化を表示する
+        <input id="progressChartToggle" v-model="form.progressChartToggle" type="checkbox" class="toggle"
+          @change="onToggle('showProgress', form.progressChartToggle)">
+        がんばりグラフを表示する
       </label>
 
-      <!-- No.14 includeManagedToggle：管理メンバーも健康の変化に表示する  ホストのみ  初期値：オフ -->
+      <!-- No.14 includeManagedToggle：管理メンバーもグラフに表示する  ホストのみ  初期値：オフ -->
       <label class="checkbox">
-        <input id="includeManagedToggle" v-model="form.includeManagedToggle" type="checkbox" class="toggle">
-        管理メンバーも健康の変化に表示する
+        <input id="includeManagedToggle" v-model="form.includeManagedToggle" type="checkbox" class="toggle"
+          @change="onToggle('progressIncludeManaged', form.includeManagedToggle)">
+        管理メンバーもグラフに表示する
       </label>
 
       <!-- No.15 adminMenuItem：管理メニュー  管理者のみ表示 -->
