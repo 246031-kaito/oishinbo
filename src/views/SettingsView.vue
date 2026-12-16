@@ -35,11 +35,67 @@ const form = reactive({
 /** 作った招待リンク { memberId, code, expiresAt, url } @type {Object | null} */
 const invite = ref(null);
 
-/** 家族管理 に並べるデータ（今は見本が1つだけ入っている）。表示するデータ：members[] */
-const memberCardsList = ref(['家族管理（見本）']);
-
 /** AccountDeleteDialog を開いているか（true にすると開く） */
 const showAccountDeleteDialog = ref(false);
+
+/** 家族一覧（store.members をそのまま使う） */
+const memberList = computed(() => store.members ?? []);
+
+// ---- 表示用の変換ヘルパー（種別・年齢・目標・給食・アレルギー）
+const TYPE_LABELS = {
+  host: 'ホスト',
+  family: 'ファミリー',
+  managed: '管理メンバー',
+};
+
+const GOAL_LABELS = {
+  lose: '減量',
+  keep: '維持',
+  gain: '増量',
+};
+
+const LUNCH_LABELS = {
+  none: '給食なし',
+  school: '学校給食',
+  nursery: '保育園給食',
+};
+
+/** 生年月日（yyyy-MM-dd）から満年齢を計算する */
+function formatAge(birthDate) {
+  if (!birthDate) return '';
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(birthDate);
+  if (!m) return '';
+  const y = Number(m[1]);
+  const mo = Number(m[2]);
+  const d = Number(m[3]);
+  const now = new Date();
+  let age = now.getFullYear() - y;
+  const curMo = now.getMonth() + 1;
+  const curD = now.getDate();
+  if (curMo < mo || (curMo === mo && curD < d)) age -= 1;
+  return age >= 0 ? `${age}歳` : '';
+}
+
+/** メンバーカードの要約文を組み立てる */
+function formatMemberSummary(member) {
+  const parts = [];
+  const typeLabel = TYPE_LABELS[member.type] ?? member.type ?? '';
+  if (typeLabel) parts.push(typeLabel);
+
+  const age = formatAge(member.birthDate);
+  if (age) parts.push(age);
+
+  const goalLabel = GOAL_LABELS[member.goal];
+  if (goalLabel) parts.push(`目標：${goalLabel}`);
+
+  const lunchLabel = LUNCH_LABELS[member.lunchType];
+  if (lunchLabel && member.lunchType !== 'none') parts.push(lunchLabel);
+
+  const allergens = Array.isArray(member.allergens) ? member.allergens.filter(Boolean) : [];
+  if (allergens.length > 0) parts.push(`アレルギー：${allergens.join('・')}`);
+
+  return parts.join(' ／ ');
+}
 
 // ---- 長期休みの入力データ（lunchType が school / nursery の家族だけ対象）
 const schoolMembers = computed(() =>
@@ -220,21 +276,34 @@ async function onDeleteAccount() {
     <p v-if="message" :class="['message', `message--${messageType}`]">{{ message }}</p>
     <section class="card stack">
       <!-- No.1 addMemberButton：家族を追加  ホストのみ -->
-      <button type="button" class="btn btn-outline" @click="go('/member')">家族を追加</button>
+      <button v-if="store.isHost" type="button" class="btn btn-outline" @click="go('/member')">家族を追加</button>
 
-      <!-- No.2 sendInviteLinkButton：招待リンクを送る  ホストのみ -->
-      <!-- TODO memberId に渡す値を入れる（家族のカードごとに付けるときに直す。今は動きの確認用） -->
-      <button type="button" class="btn btn-primary" :disabled="busy" @click="onSendInvite(null)">招待リンクを送る</button>
-
-      <!-- No.3 memberCards：家族管理  名前・種類（ホスト・ファミリー・管理メンバー）・年齢（生年月日から計算）・目標・アレルギー・給食  表示するデータ：members[] -->
-      <!-- ↓ くり返し：memberCardsList の数だけ並べる（v-for）。row が1件分、index が番号（0 から） -->
+      <!-- No.3 memberCards & No.4 memberCardLink & No.2 sendInviteLinkButton：家族管理  表示するデータ：members[] -->
       <div class="list">
-        <div v-for="(row, index) in memberCardsList" :key="index" class="list-row">{{ row }}</div>
-      </div>
+        <div v-for="member in memberList" :key="member.id" class="list-row">
+          <!-- No.4 memberCardLink：家族のカード（›）  家族メンバー編集画面へ -->
+          <button
+            type="button"
+            class="btn btn-link"
+            @click="go(`/member?id=${encodeURIComponent(member.id)}`)"
+          >
+            <span>{{ member.displayName ?? member.name }}</span>
+            <span v-if="formatMemberSummary(member)" class="muted">（{{ formatMemberSummary(member) }}）</span>
+            <span> ›</span>
+          </button>
 
-      <!-- No.4 memberCardLink：家族のカード（›）  家族メンバー編集画面へ -->
-      <!-- TODO 「家族のカード（›）」を押したときの動き（@click）を書く -->
-      <button type="button" class="btn btn-link">家族のカード（›）</button>
+          <!-- No.2 sendInviteLinkButton：招待リンクを送る  ホストのみ（未連携のファミリーアカウントに表示） -->
+          <button
+            v-if="store.isHost && member.type === 'family' && !member.uid"
+            type="button"
+            class="btn btn-primary"
+            :disabled="busy"
+            @click="onSendInvite(member.id)"
+          >
+            招待リンクを送る
+          </button>
+        </div>
+      </div>
 
       <!-- No.5 inviteLinkBox：招待リンク  有効期限（24時間）を表示  表示するデータ：invite.url -->
       <p v-if="invite" class="muted">招待リンク：{{ invite.url }}（24時間有効）</p>
@@ -245,10 +314,10 @@ async function onDeleteAccount() {
       <!-- No.7 copyButton：⧉ コピー  リンクをコピーする -->
       <button type="button" class="btn btn-outline" :disabled="!invite" @click="onCopy">⧉ コピー</button>
 
-      <!-- No.8 vacationItem：長期休みの期間  夏休み・冬休みの開始日と終了日 -->
-      <button type="button" class="btn btn-outline" @click="showVacationForm = !showVacationForm">長期休みの期間</button>
+      <!-- No.8 vacationItem：長期休みの期間  夏休み・冬休みの開始日と終了日（ホストのみ） -->
+      <button v-if="store.isHost" type="button" class="btn btn-outline" @click="showVacationForm = !showVacationForm">長期休みの期間</button>
 
-      <div v-if="showVacationForm" class="card stack">
+      <div v-if="store.isHost && showVacationForm" class="card stack">
         <p v-if="schoolMembers.length === 0" class="muted">給食のある家族がいません</p>
         <template v-else>
           <!-- 対象の家族（最初は全員にチェック済み） -->
@@ -291,16 +360,20 @@ async function onDeleteAccount() {
         </template>
       </div>
 
-      <!-- No.9 schoolLunchItem：給食の自動記録 -->
-      <!-- TODO 「給食の自動記録」を押したときの動き（@click）を書く -->
-      <button type="button" class="btn btn-outline">給食の自動記録</button>
+      <!-- No.9 schoolLunchItem：給食の自動記録（編集は家族メンバー編集画面） -->
+      <button type="button" class="btn btn-outline" @click="go('/member')">給食の自動記録</button>
 
       <!-- No.10 allergyItem：アレルギー食材  家族ごとの設定の一覧。編集は家族メンバー編集画面 -->
-      <!-- TODO 「アレルギー食材」を押したときの動き（@click）を書く -->
-      <button type="button" class="btn btn-outline">アレルギー食材</button>
+      <button type="button" class="btn btn-outline" @click="go('/member')">アレルギー食材</button>
 
       <!-- No.11 profileItem：登録情報の変更  自分の家族メンバー編集画面へ -->
-      <button type="button" class="btn btn-outline" @click="go('/member')">登録情報の変更</button>
+      <button
+        type="button"
+        class="btn btn-outline"
+        @click="go(store.myMember ? `/member?id=${encodeURIComponent(store.myMember.id)}` : '/member')"
+      >
+        登録情報の変更
+      </button>
 
       <!-- No.12 noticeToggle：お知らせを表示する  初期値：オン -->
       <label class="checkbox">
@@ -310,21 +383,21 @@ async function onDeleteAccount() {
       </label>
 
       <!-- No.13 progressChartToggle：がんばりグラフを表示する  ホストのみ。家族全員の画面に表示  初期値：オン -->
-      <label class="checkbox">
+      <label v-if="store.isHost" class="checkbox">
         <input id="progressChartToggle" v-model="form.progressChartToggle" type="checkbox" class="toggle"
           @change="onToggle('showProgress', form.progressChartToggle)">
         がんばりグラフを表示する
       </label>
 
       <!-- No.14 includeManagedToggle：管理メンバーもグラフに表示する  ホストのみ  初期値：オフ -->
-      <label class="checkbox">
+      <label v-if="store.isHost" class="checkbox">
         <input id="includeManagedToggle" v-model="form.includeManagedToggle" type="checkbox" class="toggle"
           @change="onToggle('progressIncludeManaged', form.includeManagedToggle)">
         管理メンバーもグラフに表示する
       </label>
 
       <!-- No.15 adminMenuItem：管理メニュー  管理者のみ表示 -->
-      <button type="button" class="btn btn-outline" @click="go('/admin')">管理メニュー</button>
+      <button v-if="store.isAdmin" type="button" class="btn btn-outline" @click="go('/admin')">管理メニュー</button>
 
       <!-- No.16 logoutLink：ログアウト -->
       <button type="button" class="btn btn-link" @click="onLogout">ログアウト</button>
