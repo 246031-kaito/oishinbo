@@ -18,6 +18,8 @@ const MAX_LONG = 1080;
 const MAX_BYTES = 10 * 1024 * 1024;
 /** 選べる形式 */
 const TYPES = ['image/jpeg', 'image/png', 'image/heic', 'image/heif'];
+/** file.type が空のときに使う、拡張子と形式の対応 */
+const TYPE_OF_EXT = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', heic: 'image/heic', heif: 'image/heif' };
 /** 目安の大きさ（200KB） */
 const TARGET_BYTES = 200 * 1024;
 
@@ -27,7 +29,10 @@ const TARGET_BYTES = 200 * 1024;
  * @returns {string|null} 対象外ならメッセージ ID（11.E04）
  */
 function checkImage(file) {
-  if (!file || !TYPES.includes(file.type) || file.size > MAX_BYTES) return '11.E04';
+  if (!file || file.size > MAX_BYTES) return '11.E04';
+  // Windows などでは HEIC の file.type が空になるので、そのときは拡張子で見る
+  const type = file.type || TYPE_OF_EXT[String(file.name ?? '').split('.').pop().toLowerCase()] || '';
+  if (!TYPES.includes(type)) return '11.E04';
   return null;
 }
 
@@ -62,8 +67,14 @@ async function resizeImage(file) {
   return blob;
 }
 
+/**
+ * canvas を JPEG にする（作れなかったときは 11.E04。メモリが足りないときなどに null が返る）
+ * @param {HTMLCanvasElement} canvas
+ * @param {number} quality
+ * @returns {Promise<Blob>}
+ */
 function toBlob(canvas, quality) {
-  return new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', quality));
+  return new Promise((resolve, reject) => canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new ApiError('11.E04'))), 'image/jpeg', quality));
 }
 
 export { resizeImage, checkImage };
