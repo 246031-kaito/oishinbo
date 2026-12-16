@@ -95,10 +95,12 @@ export async function handler(body, ctx) {
       lunchDays: [],
       vacations: [],
       cancelledLunch: [],
+      // 1日の目標（F02 saveMember と同じく member にも持つ。L05・P08 などはここを先に読む）
+      targets: targets ?? null,
       createdAt: now,
     });
     if (targets) {
-      tx.set(memberRef.collection('goalHistory').doc(today), { targets, createdAt: now });
+      tx.set(memberRef.collection('goalHistory').doc(today), { date: today, targets, createdAt: now });
     }
     // settings は今ある値を消さないよう merge で書く（初めての人は showNotice: true になる）
     tx.set(userRef, { householdId: houseRef.id, settings: { showNotice: true } }, { merge: true });
