@@ -44,41 +44,41 @@ function hasNgWord(...texts) {
   return ngList.some((w) => w && text.includes(String(w).toLowerCase()));
 }
 
+//
 function toGrams(food, amount, unit) {
   const num = Number(amount);
   if (!Number.isFinite(num) || num <= 0) {
     throw new ApiError(400, '11.E03', { fields: { ingredients: '11.E03' } });
   }
 
-  // 1. g・kg
+  //1.g・kg
   if (unit === 'g') return num;
   if (unit === 'kg') return num * 1000;
 
-  const gPerMl = Number(food?.gPerMl ?? 1);
+  const foodId = food?.id ?? food?.foodId;
+  const gramFood = foodId ? grams?.foods?.[foodId] : null;
 
-  // 2. 食品ごとの単位（units）
-  const unitRate = food?.units?.[unit];
-  if (typeof unitRate === 'number' && unitRate > 0) {
-    return num * unitRate;
+  //2.foods[食品ID].units にあれば 量×その g
+  const unitGram = gramFood?.units?.[unit] ?? food?.units?.[unit];
+  if (typeof unitGram === 'number' && Number.isFinite(unitGram) && unitGram > 0) {
+    return num * unitGram;
   }
 
-  // 3. ml および volume（大さじ・小さじなど）× gPerMl
-  if (unit === 'ml') {
-    if (Number.isFinite(gPerMl) && gPerMl > 0) return num * gPerMl;
-  }
+  //3.volume にあれば 量×ml×gPerMl（書いていなければ defaultGPerMl）
   const volMl = grams?.volume?.[unit];
-  if (typeof volMl === 'number' && volMl > 0) {
-    const rate = Number.isFinite(gPerMl) && gPerMl > 0 ? gPerMl : 1;
-    return num * volMl * rate;
+  if (typeof volMl === 'number' && Number.isFinite(volMl) && volMl > 0) {
+    const rawGPerMl = gramFood?.gPerMl ?? food?.gPerMl ?? grams?.defaultGPerMl ?? 1;
+    const gPerMl = typeof rawGPerMl === 'number' && Number.isFinite(rawGPerMl) && rawGPerMl > 0 ? rawGPerMl : 1;
+    return num * volMl * gPerMl;
   }
 
-  // 4. 少々など（gram.json 内のその他単位）
-  const misc = grams?.[unit];
-  const miscRate = typeof misc === 'object' ? (misc?.[food?.id] ?? misc?.grams ?? misc?.default) : misc;
-  if (typeof miscRate === 'number' && miscRate > 0) {
-    return num * miscRate;
+  // 4. approx にあれば その g
+  const approxGram = grams?.approx?.[unit];
+  if (typeof approxGram === 'number' && Number.isFinite(approxGram) && approxGram >= 0) {
+    return approxGram;
   }
 
+  // 5. どれでもなければエラー
   throw new ApiError(400, '11.E03', { fields: { ingredients: '11.E03' } });
 }
 
@@ -98,6 +98,7 @@ function getAllergensByFood(food) {
   return result;
 }
 
+//改善点
 function calcMetrics(ingredients = [], servings = 1, { draft = false } = {}) {
   const sum = Object.fromEntries(NUTRIENTS.map((k) => [k, 0]));
   let totalCost = 0;
@@ -123,6 +124,7 @@ function calcMetrics(ingredients = [], servings = 1, { draft = false } = {}) {
     for (const k of NUTRIENTS) {
       sum[k] += Number(food.nutrients?.[k] ?? food[k] ?? 0) * rate;
     }
+
     const unitPrice = Number(prices?.[item.foodId]?.pricePer100g ?? 0);
     if (Number.isFinite(unitPrice) && unitPrice > 0) {
       totalCost += unitPrice * rate;
