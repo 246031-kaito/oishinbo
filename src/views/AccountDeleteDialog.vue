@@ -5,29 +5,21 @@
 
   処理概要：アカウントを削除する前の確認。ホストは、ホストを引き継いで自分だけ削除するか、世帯ごと削除するかを選ぶ。（外部設計書：14b アカウント削除（ホストの引き継ぎ））
   呼ぶ API：F09 deleteAccount.js
-
-  書き方：「Vue の画面の書き方」ガイド。見本は views/LoginView.vue（P01）
-  ・<template> の HTML は外部設計書の項目を見本として並べてある。{{ }} でデータを出し、@click でボタンと関数をつなぐ
-  ・関数の中の「// 1.」「// 2.」は内部設計書の処理の順番。メッセージ ID は外部設計書 Ver.1.1 の番号にしてある
-  ・TODO のところを書く
-
-  開き方（親の画面で）：<AccountDeleteDialog v-if="showAccountDeleteDialog" @close="showAccountDeleteDialog = false" />
 -->
 <script setup>
-// ---- 使う部品を読み込む（import）
+// ---- 使う部品を読み込む（import） ----
 import { ref, computed, onMounted } from 'vue';
-import { usePage } from '@/composables/usePage.js';          // 画面の共通処理（メッセージ・エラー・API・画面の移動）
-import { store } from '@/services/appStore.js';            // ログイン中の人・世帯・家族（store.isHost など）
-import AuthService from '@/services/authService.js';        // ログイン・会員登録
+import { usePage } from '@/composables/usePage.js';
+import { store } from '@/services/appStore.js';
+import AuthService from '@/services/authService.js';
 
-// usePage() で使えるもの：message・messageType・errors・busy・showError・showInfo・clearMessage・setErrors・toast・confirm・submit・call・watchFirestore・go・params（使うものを { } に足す）
-const { message, messageType, busy, showError, showInfo, clearMessage, confirm, submit, go } = usePage();
+const { message, messageType, busy, showError, clearMessage, confirm, submit, go } = usePage();
 
-// ---- 親の画面から受け取る値（props）と、閉じたことを親に知らせる（emit）
+// ---- 親の画面から受け取る値（props）と、閉じたことを親に知らせる（emit） ----
 defineProps({});
 const emit = defineEmits(['close']);
 
-// ---- 画面のデータ（ここを変えると、画面の表示も自動で変わる）
+// ---- 画面のデータ ----
 /** <dialog> の要素（ref="dialogEl" でつながる） */
 const dialogEl = ref(null);
 
@@ -52,10 +44,12 @@ const deleteButtonLabel = computed(() => {
   return '世帯ごと削除する';
 });
 
-// ---- 画面を開いたときの処理
+// 世帯ごと削除のループ上限（remaining が減らないときの無限ループ防止）
+const MAX_DELETE_LOOPS = 20;
+
+// ---- 画面を開いたときの処理 ----
 onMounted(async () => {
-  dialogEl.value.showModal(); // ダイアログを出す
-  // 1. ホストでファミリーがいれば、引き継ぐ人の選択と「世帯ごと削除」を出す。ホスト以外は確認だけ。
+  dialogEl.value.showModal();
   if (store.isHost) {
     mode.value = familyMembers.value.length > 0 ? 'transfer' : 'household';
   } else {
@@ -63,7 +57,7 @@ onMounted(async () => {
   }
 });
 
-// ---- ボタンを押したときの動き（関数）
+// ---- ボタンを押したときの動き（関数） ----
 /** 削除方法を選ぶ */
 function selectMode(selectedMode) {
   clearMessage();
@@ -102,21 +96,22 @@ async function onDelete() {
     return;
   }
 
-  // 削除前の最終確認（世帯ごと削除は2回確認）
+  // 削除前の最終確認（世帯ごと削除は2回確認、messages.js にある 14b.W01 を使用）
   if (mode.value === 'household') {
     const ok1 = await confirm('14b.W01');
     if (!ok1) return;
     const ok2 = await confirm('14b.W01');
     if (!ok2) return;
   } else {
-    const ok = await confirm('14b.W02');
+    const ok = await confirm('14b.W01');
     if (!ok) return;
   }
 
   // 2. submit("deleteAccount", { mode: "transfer" | "household" | "self", newHostId })。
-  //    household は remaining が0になるまで「削除しています…」を出して続けて呼ぶ（1回は20秒以内）。
+  //    household は remaining が 0 になるまで「削除しています…」を出して続けて呼ぶ。
   let started = false;
-  while (true) {
+  let lastRemaining = Infinity;
+  for (let i = 0; i < MAX_DELETE_LOOPS; i++) {
     const payload = mode.value === 'transfer'
       ? { mode: 'transfer', newHostId: newHostId.value }
       : { mode: mode.value };
@@ -146,12 +141,22 @@ async function onDelete() {
 
     // household の分割削除がまだ残っている場合
     if (mode.value === 'household' && result.remaining > 0) {
-      showInfo('14b.I01', { remaining: result.remaining }, 'info');
+      // remaining が減らない場合は無限ループを防ぐため中断
+      if (result.remaining >= lastRemaining) {
+        showError('E99');
+        return;
+      }
+      lastRemaining = result.remaining;
+      message.value = '削除しています…';
+      messageType.value = 'info';
       continue;
     }
 
     break;
   }
+
+  // 上限回数に達しても deleted にならなかった場合
+  showError('E99');
 }
 
 /** 閉じる（親の画面に知らせる） */
@@ -184,7 +189,7 @@ function close() {
         ホストを引き継いで、自分だけ削除する
       </button>
 
-      <!-- No.3 newHostChips：新しいホスト  ファミリーアカウントから選ぶ  必須（引き継ぐとき）／ファミリーアカウントがいないときは引き継ぎを選べない -->
+      <!-- No.3 newHostChips：新しいホスト / ファミリーアカウントから選ぶ -->
       <div v-if="canTransfer && mode === 'transfer'" class="stack">
         <p class="field-label">新しいホスト（ファミリーアカウントから選ぶ）</p>
         <div class="row wrap">
@@ -201,7 +206,7 @@ function close() {
         </div>
       </div>
 
-      <!-- No.4 deleteHouseholdOption：世帯ごと削除する  家族全員の記録・レシピ・投稿を削除 -->
+      <!-- No.4 deleteHouseholdOption：世帯ごと削除する -->
       <button
         type="button"
         :class="['btn', mode === 'household' ? 'btn-primary' : 'btn-outline']"
@@ -212,7 +217,7 @@ function close() {
       </button>
     </template>
 
-    <!-- ホスト以外（ファミリー）の場合は確認のみ -->
+    <!-- ホスト以外（ファミリー）の場合の確認のみ -->
     <p v-else>
       自分のアカウントを削除して世帯から退会します。（これまでの食事記録は家族の集計のために残ります）
     </p>
@@ -223,7 +228,7 @@ function close() {
     <!-- No.6 cancelButton：キャンセル -->
     <button type="button" class="btn btn-outline" :disabled="busy" @click="close">キャンセル</button>
 
-    <!-- No.7 deleteButton：引き継いで削除する  選んだ方法に合わせて文言を変える -->
+    <!-- No.7 deleteButton：引き継いで削除する（選んだ方法に合わせて文言を変える） -->
     <button type="button" class="btn btn-danger" :disabled="busy" @click="onDelete">{{ deleteButtonLabel }}</button>
   </dialog>
 </template>
