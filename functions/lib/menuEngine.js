@@ -5,7 +5,7 @@
  * 処理概要：献立作成（createMenu）で使う部品。AIに渡す候補のレシピを約40件にしぼり、AIの答えが条件を守っているか確かめ、AIが使えないときの簡易献立（3案）を作る。
  *
  * 使うシート：L01 admin.js、K02 nutrition.js、K01 dateJst.js（ほかに K03 goals.js・L03 http.js の log）
- * 使われているシート：F04 createMenu.js
+ * 使われているシート：F04 createMenu.js、F05 menuAction.js（loadRecipes・allergenOf・replan）
  * 実行環境：Cloud Functions for Firebase（2nd gen・Node.js 22・asia-northeast1）
  *
  * F04 createMenu.js での使い方（例）：
@@ -33,6 +33,8 @@
  *   ・validate・simpleMenu には type（dinner・lunch・breakfast）を3つ目の引数で渡せる（省略すると dinner）。
  *     dinner は3案（主食・主菜・副菜。汁物は任意）、lunch・breakfast は1案（主食と、主菜・副菜・汁物のどれか1品以上）。
  *   ・toMenu（AIの答えを menus に書く形にする）と schema（AI に渡す答えの形）を足した。
+ *   ・F05（1品の入れ替え・追加）のために、loadRecipes（レシピを候補の形で読む）・allergenOf（食べる家族のアレルゲンを含むか）・
+ *     replan（入れ替えたあとの案の調理時間・材料費・補完度を出し直す）を足した。
  */
 import { db as adminDb } from './admin.js';
 import { log } from './http.js';
@@ -601,6 +603,74 @@ export default class MenuEngine {
       if (nb.length >= 2) menu.nextBreakfast = this.#plan(nb, null);
     }
     return menu;
+  }
+
+  // ===================================================================
+  // (6) 1品の入れ替え・追加（F05 menuAction で使う）
+  // ===================================================================
+
+  /**
+   * レシピを候補の形で読む（世帯内の検索用データ → 全体の検索用データの順）
+   * 下書き・非表示・削除済み・区分や栄養素がないものは入れない
+   * @param {Array<string>} recipeIds
+   * @returns {Promise<Map<string, Object>>} recipeId → 候補の形
+   */
+  async loadRecipes(recipeIds) {
+    const ids = [...new Set((recipeIds ?? []).filter((id) => typeof id === 'string' && id))];
+    const result = new Map();
+    if (!ids.length) return result;
+    const refs = ids.map((id) => this.#db.doc(`searchIndex/${id}`));
+    if (this.#hid) refs.push(...ids.map((id) => this.#db.doc(`households/${this.#hid}/searchIndex/${id}`)));
+    const snaps = await this.#db.getAll(...refs);
+    // 全体 → 世帯内の順に入れる（同じ ID があれば世帯内のほうを使う。pickCandidates と同じ）
+    for (const s of snaps) {
+      if (!s.exists) continue;
+      const r = MenuEngine.#normalize(s.id, s.data());
+      if (r) result.set(r.id, r);
+    }
+    return result;
+  }
+
+  /**
+   * 食べる家族のアレルゲンを含むか（8品目は検索用データの allergens、その他は材料の名前で確かめる）
+   * 苦手な食材は、入れ替え・追加では止めない（家族が自分で選んだ料理のため）
+   * @param {Object} recipe 候補の形（loadRecipes の結果）
+   * @returns {Promise<{ memberId: string, name: string, allergen: string } | null>} 含むときは最初の1件
+   */
+  async allergenOf(recipe) {
+    if (!recipe) return null;
+    const words = new Map(); // 食品名 → 家族
+    for (const m of this.#eaters) {
+      for (const a of m.allergens ?? []) {
+        if ((recipe.allergens ?? []).includes(a)) {
+          return { memberId: m.id ?? null, name: m.displayName ?? m.name ?? '', allergen: a };
+        }
+        if (!words.has(a)) words.set(a, m);
+      }
+    }
+    // 名前に当たる食品がないもの（8品目の「乳」など）は、上の allergens で確かめ済み
+    const checks = [...words].map(([word, m]) => ({ word, m, ids: new Set(MenuEngine.#foodIdsByName(word)) }))
+      .filter((c) => c.ids.size);
+    if (!checks.length) return null;
+    const ingredients = (await this.#ingredientsOf([recipe.id])).get(recipe.id);
+    for (const { word, m, ids } of checks) {
+      // 材料が読めないときは確かめられないので、含むものとして扱う（pickCandidates と同じ考え方）
+      if (!ingredients || ingredients.some((id) => ids.has(id))) {
+        return { memberId: m.id ?? null, name: m.displayName ?? m.name ?? '', allergen: word };
+      }
+    }
+    return null;
+  }
+
+  /**
+   * 料理を入れ替えたあとの案を作り直す（調理時間・材料費・補完度・補える栄養素）
+   * @param {Array<Object>} recipes 候補の形（loadRecipes の結果）
+   * @param {string|null} type quick・save・nutrition（昼食・朝食は null）
+   * @returns {Promise<Object>} #plan と同じ形
+   */
+  async replan(recipes, type) {
+    await this.#loadLacking();
+    return this.#plan(recipes, type ?? null);
   }
 
   /**
