@@ -2,7 +2,7 @@
  * L04 gemini.js — Gemini API の呼び出し
  * 内部設計書 Ver.1.12「L04 gemini.js」の実装。
  *
- * 処理概要：Gemini API を呼び、決められた JSON の形で答えを受け取る。1回8秒・呼び出し元が決めた締め切り（持ち時間が終わる3秒前）までの時間の上限、使用回数の上限（無料枠）の管理、上限に引っかかったときに「使えない」と知らせる処理をまとめる。SDK は @google/genai を使う（以前の @google/generative-ai はサポートが終わっている）。無料枠では送った内容が Google のサービス改善に使われることがあるため、個人情報は呼び出し元も守る（名前・アレルギー・体重などは送らず、食品名・栄養の数値・条件だけを送る）。日付の取得は K01（dateJst.js）を使う。
+ * 処理概要：Gemini API を呼び、決められた JSON の形で答えを受け取る。1回8秒の呼び出しと、呼び出し元が決めため切り（持ち時間が終わる3秒前）までの時間の上限、使用回数の上限（無料枠）の管理、上限に引っかかったときに「使えない」と知らせる処理をまとめる。SDK は @google/genai を使う（以前の @google/generative-ai はサポートが終わっている）。無料枠では送った内容が Google のサービス改善に使われることがあるため、個人情報は呼び出し元も守る（名前・アレルギー・体重などは送らず、食品名・栄養の数値・条件だけを送る）。日付の取得は K01（dateJst.js）を使う。
  *
  * 使うシート：L01 admin.js、L03 http.js、K01 dateJst.js
  * 使われているシート：F04 createMenu.js、F06 recordMeal.js、F10 dailyBatch.js
@@ -42,7 +42,7 @@ export default class GeminiClient {
   static #MIN_RETRY_MS = 4000;
 
   /**
-   * @param {string} apiKey GEMINI_API_KEY（シークレット。defineSecret）
+   * @param {string} apiKey GEMINI_API_KEY（シークレット、defineSecret）
    */
   constructor(apiKey) {
     this.#ai = new GoogleGenAI({ apiKey });
@@ -67,29 +67,36 @@ export default class GeminiClient {
    * @throws {UnavailableError}
    */
   async generateJson(prompt, schema, options = {}) {
-    // 1. 回数上限の確認と確保（呼ぶ前に数える）
-    await this.#reserve();
-
     const deadline = options.deadline ?? Date.now() + GeminiClient.#TIMEOUT_MS;
 
-    // 2. 最大2回試行（初回 + deadlineまで MIN_RETRY_MS 以上残っていれば1回だけリトライ）
+    // 最大2回試行（初回 + deadlineまで MIN_RETRY_MS 以上残っていれば1回だけリトライ）
     for (let attempt = 0; attempt < 2; attempt++) {
-      const remainingMs = deadline - Date.now();
+      // 1. 時間の確認を先に行う（呼ばないときに回数を消費しないため）
+      const remainingBeforeReserve = deadline - Date.now();
 
       // 2回目（やり直し）のとき、残りが MIN_RETRY_MS 未満なら WARN を出して打ち切る
-      if (attempt === 1 && remainingMs < GeminiClient.#MIN_RETRY_MS) {
+      if (attempt === 1 && remainingBeforeReserve < GeminiClient.#MIN_RETRY_MS) {
         log('WARN', {
           fn: 'GeminiClient.generateJson',
-          msg: `Insufficient remaining time for retry (remainingMs=${remainingMs})`,
+          msg: `Insufficient remaining time for retry (remainingMs=${remainingBeforeReserve})`,
         });
         throw new UnavailableError('Gemini API timeout (insufficient remaining time)');
       }
       // 初回でも残り時間が MIN_CALL_MS 未満なら呼ばずに打ち切る
-      if (remainingMs < GeminiClient.#MIN_CALL_MS) {
+      if (remainingBeforeReserve < GeminiClient.#MIN_CALL_MS) {
         log('WARN', {
           fn: 'GeminiClient.generateJson',
-          msg: `Deadline exceeded before call (remainingMs=${remainingMs})`,
+          msg: `Deadline exceeded before call (remainingMs=${remainingBeforeReserve})`,
         });
+        throw new UnavailableError('Gemini API timeout (deadline exceeded)');
+      }
+
+      // 2. 回数上限の確認と確保（呼ぶ前に数える。やり直しの前にも呼ぶ）
+      await this.#reserve();
+
+      // #reserve の分だけ時間が進んでいるため、残り時間を数え直す
+      const remainingMs = deadline - Date.now();
+      if (remainingMs <= 0) {
         throw new UnavailableError('Gemini API timeout (deadline exceeded)');
       }
 
