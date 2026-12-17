@@ -3,6 +3,7 @@
  * 内部設計書 Ver.1.12「F02 saveMember.js」
  */
 
+import { FieldPath } from 'firebase-admin/firestore';
 import { db, FieldValue } from '../lib/admin.js';
 import { ApiError, finishRequest } from '../lib/http.js';
 import { requireHost } from '../lib/auth.js';
@@ -17,7 +18,7 @@ function isTargetsChanged(prev, next) {
   return keys.some((k) => prev[k] !== next[k]);
 }
 
-// サブコレクション（meals / scores / goalHistory）の該当メンバー記録を500件ずつ削除
+// サブコレクション（meals）の該当メンバー記録を500件ずつ削除
 async function deleteMemberRecords(householdRef, collectionName, memberId) {
   while (true) {
     const snap = await householdRef
@@ -33,6 +34,25 @@ async function deleteMemberRecords(householdRef, collectionName, memberId) {
     await batch.commit();
 
     if (snap.size < 500) break;
+  }
+}
+
+// scores の書類 ID は {date}_{メンバーID}。ID の終わりで見分けて、500件ずつ消す
+async function deleteScores(householdRef, memberId) {
+  const suffix = `_${memberId}`;
+  let last = null;
+  for (;;) {
+    let q = householdRef.collection('scores').orderBy(FieldPath.documentId()).limit(500);
+    if (last) q = q.startAfter(last);
+    const snap = await q.get();
+    if (snap.empty) return;
+
+    const batch = db.batch();
+    snap.docs.filter((d) => d.id.endsWith(suffix)).forEach((d) => batch.delete(d.ref));
+    await batch.commit();
+
+    last = snap.docs[snap.docs.length - 1];
+    if (snap.size < 500) return;
   }
 }
 
@@ -257,11 +277,15 @@ export async function handler(body, ctx) {
 
     // meals・scores・goalHistory のそのメンバーの記録もバッチで消す（500件ずつ）
     await deleteMemberRecords(householdRef, 'meals', targetMemberId);
-    await deleteMemberRecords(householdRef, 'scores', targetMemberId);
+    await deleteScores(householdRef, targetMemberId);
     await deleteGoalHistory(memberRef);
 
     const batch = db.batch();
     batch.delete(memberRef);
+    // アカウントのある家族を消すときは、users/{uid}.householdId も消す
+    if (target.uid) {
+      batch.set(db.collection('users').doc(target.uid), { householdId: null }, { merge: true });
+    }
     finishRequest(batch, ctx, { deletedId: targetMemberId });
 
     await batch.commit();
