@@ -6,7 +6,7 @@
   処理概要：家族の記録を表で確認し、修正・削除する。かんたん記録では、品名の入力、だれの・どの食事、外食、いつものメニューを選ぶだけで記録できる。日付の横の📅でカレンダーを開き、別の日にすぐ移動できる。（外部設計書：09 食事記録画面）
   呼ぶ API：F06 recordMeal.js
 
-  書き方：「Vue の画面の書き方」ガイド。見本は views/LoginView.vue（P01）
+  書き方F：「Vue の画面の書き方」ガイド。見本は views/LoginView.vue（P01）
   ・<template> の HTML は外部設計書の項目を見本として並べてある。{{ }} でデータを出し、@click でボタンと関数をつなぐ
   ・関数の中の「// 1.」「// 2.」は内部設計書の処理の順番。メッセージ ID は外部設計書 Ver.1.1 の番号にしてある
   ・TODO のところを書く
@@ -21,11 +21,11 @@ import CalendarPopup from '@/components/CalendarPopup.vue'; // カレンダー
 import * as dateJst from '@shared/dateJst.js';              // 計算（画面とサーバーで同じもの）
 import FormField from '@/components/FormField.vue';         // 入力欄の枠（見出し・エラー）
 // Firestore を直接読むときは、次の2行の // を外して、使う関数を { } に書く（ガイドの「Firestore を読む」）
-// import { db } from '@/services/firebaseClient.js';
-// import { doc, collection, query, where, orderBy, getDoc, getDocs } from 'firebase/firestore';
+import { db } from '@/services/firebaseClient.js';
+import { doc, collection, query, where, orderBy, getDoc, getDocs } from 'firebase/firestore';
 
 // usePage() で使えるもの：message・messageType・errors・busy・showError・showInfo・clearMessage・setErrors・toast・confirm・submit・call・watchFirestore・go・params（使うものを { } に足す）
-const { message, messageType, errors, submit } = usePage();
+const { message, messageType, errors, submit, watchFirestore } = usePage();
 
 // ---- 画面のデータ（ここを変えると、画面の表示も自動で変わる）
 /** 入力欄の値。テンプレートの v-model で入力欄とつながる */
@@ -52,8 +52,28 @@ const familyLogTableList = ref(['家族の今日の記録（見本）']);
 // ---- 画面を開いたときの処理
 onMounted(async () => {
   // 1. watchFirestore(meals where date == date) で meals を最新にする。
-  // 2. 家族×朝食・昼食・夕食の表と「あと◯つ」を作る。
+  //storeからmembersを取り出して保存
+  const members = store.members ?? [];
+  //誰のプルダウンか
+  memberOptions.value = store.isHost
+    ?members
+    :members.filter((m) => m.id === store.me?.id);
+
+  //誰の、どの食事の初期値
+  form.whoSelect = store.me?.is ?? '';
+  form.mealSelect = dateJst.mealTypeByTime(new Date());
+
+  //ログイン中のアカウントの世帯IDを取り出す
+  const householdId = store.user?.householdId;
+  if(householdId){
+    //Firestoreからいつものメニューを取得
+    const snap = await getDocs(collection(db, 'households', householdId, 'myMenus'));
+    //取得した情報を配列に変換してmyMenusに格納
+    myMenus.value = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+  }
+
   // TODO ここで画面に出すデータを読む（読んだら ref の .value に入れると、表示が変わる）
+  await load();
 });
 
 // ---- ボタンを押したときの動き（関数）
