@@ -261,13 +261,11 @@ async function handleSave(body, ctx, existingDoc) {
     throw e instanceof ApiError ? e : new ApiError(500, 'E99');
   }
 
+  const rawDisplayName = ctx?.member?.displayName;
   const authorName =
-    ctx?.displayName ??
-    ctx?.name ??
-    ctx?.authorName ??
-    recipe?.authorName ??
-    prev?.authorName ??
-    null;
+    typeof rawDisplayName === 'string' && rawDisplayName.trim()
+      ? rawDisplayName.trim()
+      : null;
 
   const visibility = VISIBILITIES.includes(recipe.visibility) ? recipe.visibility : 'household';
   const docData = {
@@ -391,15 +389,15 @@ async function handleDelete(body, ctx, existingDoc) {
 }
 
 /**
- * action（save・delete）で分ける
- * @param {Object} body 画面から送られた JSON（requestId は L03 wrap が確かめ済み）
- * @param {Object} ctx L03 wrap が作る（uid・householdId・member・isHost・isAdmin・deadline・requestId）
- * @returns {Promise<Object>} 画面に返す値（{ ok: true, data: 返す値 } になる）
- * try - catch：写真のコピーに失敗 → 500（E99）。tmp はそのまま残す（画面は答えが決まった失敗のときだけ消す。残っても F10 が消す）
- * 処理内容詳細：内部設計書 Ver.1.12「F07 saveRecipe.js」
+action（save・delete）で分ける
+@param {Object} body 画面から送られたJSON（requestIdはL03wrapが確かめ済み）
+@param {Object} ctx L03 wrap が作る（uid・householdId・member・isHost・isAdmin・deadline・requestId）
+@returns {Promise<Object>} 画面に返す値（{ ok: true, data: 返す値 } になる）
+try catch：写真のコピーに失敗 → 500（E99）。tmpはそのまま残す（画面は答えが決まった失敗のときだけ消す。残ってもF10が消す）
+処理内容詳細：内部設計書 Ver.1.12「F07 saveRecipe.js」
  */
 export async function handler(body, ctx) {
-  // ログインの確認は L03 wrap が済ませている（ctx.uid・ctx.householdId・ctx.member・ctx.isHost・ctx.isAdmin）
+  //ログインの確認はL03wrapが済ませている（ctx.uid・ctx.householdId・ctx.member・ctx.isHost・ctx.isAdmin）
   const { action, recipeId } = body || {};
   if (!recipeId || typeof recipeId !== 'string' || recipeId.includes('/')) {
     throw new ApiError(400, '11.E01');
