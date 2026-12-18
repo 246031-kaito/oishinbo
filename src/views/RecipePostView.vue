@@ -62,7 +62,7 @@ const {
   errors,
   busy,
   showError,
-  showInfo,
+  toast,
   clearMessage,
   setErrors,
   confirm,
@@ -248,13 +248,20 @@ async function onPhoto(file) {
   if (!file) return;
   clearMessage();
 
-  const ok = await checkImage(file);
-  if (!ok) {
+  const err = await checkImage(file);
+  if (err) {
     showError('11.E04');
     return;
   }
 
-  const resized = await resizeImage(file);
+  let resized;
+  try {
+    resized = await resizeImage(file);
+  } catch {
+    showError('11.E04');
+    return;
+  }
+
   const preview = URL.createObjectURL(resized);
   mainPhoto.value = { path: mainPhoto.value.path, file: resized, preview };
   markDirty();
@@ -349,7 +356,7 @@ async function onSubmit(draft = false) {
     }
     for (const st of activeSteps) {
       if (st.text.trim().length > 200) {
-        showError('11.E03');
+        showError('11.E01', { 項目名: '作り方（200文字以内）' });
         return;
       }
     }
@@ -398,14 +405,13 @@ async function onSubmit(draft = false) {
 
   tmpPaths.value = [];
   dirty.value = false;
-  showInfo(isDraft ? '11.I02' : '11.I01');
+  toast(isDraft ? '11.I02' : '11.I01');
   go('/recipes?tab=all');
 }
 
 // ---- 下書き・レシピを削除する（onDeleteDraft）
 async function onDeleteDraft() {
   if (!recipeId.value) return;
-  // messages.js に 11.W02 を追加するまでは確認ダイアログに注意
   const ok = await confirm('11.W02');
   if (!ok) return;
 
