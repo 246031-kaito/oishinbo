@@ -1,28 +1,281 @@
 /**
  * F09 deleteAccount.js — アカウントの削除・ホストの引き継ぎ
- * 内部設計書 Ver.1.12「F09 deleteAccount.js」のひな形。中身はシートの「処理内容詳細」を見て書く。
+ * 内部設計書 Ver.1.12「F09 deleteAccount.js」
  *
- * 処理概要：アカウントを削除する。ホストは、ほかのファミリーにホストを引き継いで自分だけ削除するか、世帯ごと削除する。画面：12c。
- *
+ * 処理概要：アカウントを削除する。ホストは、ほかのファミリーにホストを引き継いで
+ * 自分だけ削除するか、世帯ごと削除する。画面：12c。
  * 使うシート：L01 admin.js、L02 auth.js、L03 http.js
- * 使われているシート：P17 AccountDeleteDialog.vue
- * 利用するモジュール（実装するときに import する）：../lib/admin.js, ../lib/auth.js, ../lib/http.js
- * 実行環境：Cloud Functions for Firebase（2nd gen・Node.js 22・asia-northeast1）。入口は functions/index.js（L03 wrap で包む）
  */
 
-import { db, FieldValue } from '../lib/admin.js';
-import { ApiError, finishRequest } from '../lib/http.js';
-import { requireHost, requireAdmin } from '../lib/auth.js';
+import { db, auth, bucket, FieldValue } from '../lib/admin.js';
+import { ApiError, finishRequest, log } from '../lib/http.js';
+import { requireHost } from '../lib/auth.js';
+
+const BATCH_SIZE = 400;
+const DEADLINE_MARGIN_MS = 3000;
+
+/** 世帯配下で一括削除するサブコレクション名 */
+const HOUSEHOLD_SUBCOLLECTIONS = [
+  'meals',
+  'scores',
+  'menus',
+  'notices',
+  'searchIndex',
+  'invites',
+  'shoppingLists',
+  'members',
+];
+
+function isNearDeadline(ctx) {
+  if (!ctx?.deadline) return false;
+  return Date.now() >= ctx.deadline - DEADLINE_MARGIN_MS;
+}
+
+/**
+ * ユーザーを削除する（すでに消えていれば何もしない）
+ */
+async function safeDeleteAuthUser(uid, ctx) {
+  try {
+    await auth.deleteUser(uid);
+  } catch (e) {
+    if (e?.code === 'auth/user-not-found') {
+      return;
+    }
+    log('WARN', {
+      fn: 'deleteAccount',
+      requestId: ctx?.requestId,
+      uid,
+      step: 'deleteAuthUser',
+      msg: String(e),
+    });
+    throw e;
+  }
+}
+
+/**
+ * 1. ホストの引き継ぎ（mode: 'transfer'）
+ */
+async function handleTransfer(body, ctx) {
+  requireHost(ctx);
+  const { newHostId } = body || {};
+  const hid = ctx.householdId;
+  if (!hid || !newHostId || typeof newHostId !== 'string') {
+    throw new ApiError(400, '12c.E01');
+  }
+
+  const hhRef = db.collection('households').doc(hid);
+  const newHostRef = hhRef.collection('members').doc(newHostId);
+  const myMemberId = ctx.member?.id || ctx.uid;
+  const myMemberRef = hhRef.collection('members').doc(myMemberId);
+  const result = { transferred: true, newHostId };
+
+  await db.runTransaction(async (tx) => {
+    const [hhSnap, newHostSnap, mySnap] = await Promise.all([
+      tx.get(hhRef),
+      tx.get(newHostRef),
+      tx.get(myMemberRef),
+    ]);
+
+    if (!hhSnap.exists) throw new ApiError(404, 'E92');
+    if (hhSnap.data()?.deleting) throw new ApiError(409, 'E93');
+
+    // newHostId がファミリーのアカウントであることを確認（12c.E01）
+    if (!newHostSnap.exists) throw new ApiError(400, '12c.E01');
+    const newHostData = newHostSnap.data();
+    if (newHostData?.type !== 'family' || !newHostData?.uid) {
+      throw new ApiError(400, '12c.E01');
+    }
+
+    // type を入れ替え、hostUid を書き換える
+    tx.update(newHostRef, {
+      type: 'host',
+      updatedAt: FieldValue.serverTimestamp(),
+    });
+    if (mySnap.exists) {
+      tx.update(myMemberRef, {
+        type: 'family',
+        updatedAt: FieldValue.serverTimestamp(),
+      });
+    }
+    tx.update(hhRef, {
+      hostUid: newHostData.uid,
+      updatedAt: FieldValue.serverTimestamp(),
+    });
+
+    // 受付の記録も同じトランザクションで書く
+    finishRequest(tx, ctx, result);
+  });
+
+  return result;
+}
+
+/**
+ * 2. 世帯ごと削除（mode: 'household'）
+ */
+async function handleHousehold(body, ctx) {
+  requireHost(ctx);
+  const hid = ctx.householdId;
+  if (!hid) {
+    // すでに世帯がない場合（2回目など）は Auth ユーザー削除のみ行う
+    await safeDeleteAuthUser(ctx.uid, ctx);
+    return { deleted: true };
+  }
+
+  const hhRef = db.collection('households').doc(hid);
+
+  // T15：deleting: { by, startedAt } を付ける（もう付いていれば同じ人の続き）
+  await db.runTransaction(async (tx) => {
+    const snap = await tx.get(hhRef);
+    if (!snap.exists) return;
+    const data = snap.data();
+    if (data?.deleting) {
+      if (data.deleting.by && data.deleting.by !== ctx.uid) {
+        throw new ApiError(409, 'E93');
+      }
+      return;
+    }
+    tx.update(hhRef, {
+      deleting: {
+        by: ctx.uid,
+        startedAt: FieldValue.serverTimestamp(),
+      },
+      updatedAt: FieldValue.serverTimestamp(),
+    });
+  });
+
+  // 世帯のサブコレクションを 400 件ずつ削除（deadline の 3 秒前で中断）
+  for (const colName of HOUSEHOLD_SUBCOLLECTIONS) {
+    const colRef = hhRef.collection(colName);
+    while (true) {
+      if (isNearDeadline(ctx)) {
+        const restSnap = await colRef.limit(1).get();
+        return { deleted: false, remaining: restSnap.size || 1 };
+      }
+
+      const snap = await colRef.limit(BATCH_SIZE).get();
+      if (snap.empty) break;
+
+      // members を消す前に、ファミリーの users.householdId を null に戻しておく
+      const batch = db.batch();
+      if (colName === 'members') {
+        for (const docSnap of snap.docs) {
+          const mData = docSnap.data();
+          if (mData?.uid && mData.uid !== ctx.uid) {
+            batch.set(
+              db.collection('users').doc(mData.uid),
+              { householdId: null, updatedAt: FieldValue.serverTimestamp() },
+              { merge: true },
+            );
+          }
+          batch.delete(docSnap.ref);
+        }
+      } else {
+        for (const docSnap of snap.docs) {
+          batch.delete(docSnap.ref);
+        }
+      }
+      await batch.commit();
+    }
+  }
+
+  // 世帯内のみのレシピと写真を削除
+  const recipesCol = db.collection('recipes');
+  while (true) {
+    if (isNearDeadline(ctx)) {
+      return { deleted: false, remaining: 1 };
+    }
+    const snap = await recipesCol
+      .where('householdId', '==', hid)
+      .where('visibility', '==', 'household')
+      .limit(BATCH_SIZE)
+      .get();
+    if (snap.empty) break;
+
+    const batch = db.batch();
+    for (const docSnap of snap.docs) {
+      const rData = docSnap.data();
+      if (rData?.authorUid) {
+        try {
+          await bucket().deleteFiles({
+            prefix: `recipeImages/${rData.authorUid}/${docSnap.id}/`,
+            force: true,
+          });
+        } catch (e) {
+          log('WARN', {
+            fn: 'deleteAccount',
+            requestId: ctx.requestId,
+            uid: ctx.uid,
+            step: 'deleteRecipePhotos',
+            msg: String(e),
+          });
+        }
+      }
+      batch.delete(docSnap.ref);
+    }
+    await batch.commit();
+  }
+
+  // households/{hid} と自分の users/{uid} を削除し、受付記録を保存
+  const result = { deleted: true };
+  const finalBatch = db.batch();
+  finalBatch.delete(hhRef);
+  finalBatch.delete(db.collection('users').doc(ctx.uid));
+  finishRequest(finalBatch, ctx, result);
+  await finalBatch.commit();
+
+  // 最後に Auth ユーザーを削除
+  await safeDeleteAuthUser(ctx.uid, ctx);
+  return result;
+}
+
+/**
+ * 3. 自分だけ削除（mode: 'self'）
+ */
+async function handleSelf(body, ctx) {
+  const hid = ctx.householdId;
+  const result = { deleted: true };
+
+  // ホストは引き継ぎまたは世帯ごと削除を選ぶ必要がある
+  if (ctx.isHost && hid) {
+    throw new ApiError(400, '12c.E01');
+  }
+
+  const batch = db.batch();
+
+  // ファミリー：自分の member を「退会済み」にして uid を外す（家族の記録は残す）
+  if (hid) {
+    const membersCol = db.collection('households').doc(hid).collection('members');
+    const mySnap = await membersCol.where('uid', '==', ctx.uid).limit(5).get();
+    for (const docSnap of mySnap.docs) {
+      batch.update(docSnap.ref, {
+        status: 'withdrawn',
+        uid: null,
+        updatedAt: FieldValue.serverTimestamp(),
+      });
+    }
+  }
+
+  batch.delete(db.collection('users').doc(ctx.uid));
+  finishRequest(batch, ctx, result);
+  await batch.commit();
+
+  // 最後に Auth ユーザーを削除
+  await safeDeleteAuthUser(ctx.uid, ctx);
+  return result;
+}
 
 /**
  * mode（self・transfer・household）で分ける
  * @param {Object} body 画面から送られた JSON（requestId は L03 wrap が確かめ済み）
  * @param {Object} ctx L03 wrap が作る（uid・householdId・member・isHost・isAdmin・deadline・requestId）
  * @returns {Promise<Object>} 画面に返す値（{ ok: true, data: 返す値 } になる）
- * try - catch：ApiError はそのまま投げる（L03 wrap が { code, messageId } の応答にする）。それ以外の Error は wrap が 500・E99 にしてログに残す
- * 処理内容詳細：内部設計書 Ver.1.12「F09 deleteAccount.js」
  */
 export async function handler(body, ctx) {
-  // ログインの確認は L03 wrap が済ませている（ctx.uid・ctx.householdId・ctx.member・ctx.isHost・ctx.isAdmin）
-  throw new Error('未実装：deleteAccount.js handler');
+  const { mode } = body || {};
+
+  if (mode === 'transfer') return handleTransfer(body, ctx);
+  if (mode === 'household') return handleHousehold(body, ctx);
+  if (mode === 'self') return handleSelf(body, ctx);
+
+  throw new ApiError(400, '12c.E01');
 }
