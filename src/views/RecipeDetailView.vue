@@ -4,7 +4,7 @@
   内部設計書 Ver.1.12「P10」
 
   処理概要：レシピの写真・説明・材料・作り方・栄養素を表示する。人数の換算、調理モード、今日の献立への追加、「この料理を作った」、コメント・通報、作った人の編集・削除を行う。（外部設計書：07 レシピ詳細画面）
-  呼ぶ API：F07 saveRecipe.js、F08 community.js
+  呼ぶ API：F05 menuAction.js（共通部品 useAddToMenu）、F07 saveRecipe.js、F08 community.js
 
   書き方：「Vue の画面の書き方」ガイド。見本は views/LoginView.vue（P01）
   ・<template> の HTML は外部設計書の項目を見本として並べてある。{{ }} でデータを出し、@click でボタンと関数をつなぐ
@@ -18,12 +18,14 @@ import { usePage } from '@/composables/usePage.js';          // 画面の共通�
 import { store } from '@/services/appStore.js';            // ログイン中の人・世帯・家族（store.isHost など）
 import FormField from '@/components/FormField.vue';         // 入力欄の枠（見出し・エラー）
 import CookedSheet from '@/views/CookedSheet.vue';          // CookedSheet
+import { useAddToMenu } from '@/composables/useAddToMenu.js'; // 「今日の献立に追加」（F05 menuAction の addToMenu）
 // Firestore を直接読むときは、次の2行の // を外して、使う関数を { } に書く（ガイドの「Firestore を読む」）
 // import { db } from '@/services/firebaseClient.js';
 // import { doc, collection, query, where, orderBy, getDoc, getDocs } from 'firebase/firestore';
 
 // usePage() で使えるもの：message・messageType・errors・busy・showError・showInfo・clearMessage・setErrors・toast・confirm・submit・call・watchFirestore・go・params（使うものを { } に足す）
-const { message, messageType, errors, busy, submit, params } = usePage();
+const { message, messageType, errors, busy, submit, confirm, toast, go, params } = usePage();
+const { addToMenu } = useAddToMenu({ submit, confirm, toast, go });
 
 // ---- 画面のデータ（ここを変えると、画面の表示も自動で変わる）
 /** 入力欄の値。テンプレートの v-model で入力欄とつながる */
@@ -76,6 +78,17 @@ async function cookingMode() {
   // 2. navigator.wakeLock.request("screen")（使えないブラウザは何もしない）。
   // 3. 手順の「◯分」を押すとタイマーを動かす。
   // TODO ここに書く
+}
+
+/**
+ * 今日の献立に追加（ホスト）
+ */
+async function onAddToMenu() {
+  // 1. 今日の夕食の同じ区分の料理と入れ替える（あれば 07.W02「今日の夕食の{区分}「{料理名}」と入れ替えますか？」で確認）。
+  // 2. submit("menuAction", { action: "addToMenu", date: 今日, mealType: "dinner", category, newRecipeId })。06.I03 を出して #/home へ。
+  // ▼ 中身は共通部品 useAddToMenu（レシピ一覧と同じ動き）。recipe がまだ読めていなければ何もしない
+  if (!recipe.value) return;
+  await addToMenu({ id: params.id, category: recipe.value.category, title: recipe.value.title });
 }
 
 /**
@@ -219,8 +232,7 @@ async function onReport(text) {
       </table>
 
       <!-- No.13 addToMenuButton：今日の献立に追加  今日の夕食の同じ区分の料理と入れ替える（ホストのみ） -->
-      <!-- TODO 「今日の献立に追加」を押したときの動き（@click）を書く -->
-      <button type="button" class="btn btn-outline">今日の献立に追加</button>
+      <button v-if="store.isHost" type="button" class="btn btn-outline" :disabled="busy || !recipe" @click="onAddToMenu">今日の献立に追加</button>
 
       <!-- No.14 cookedButton：この料理を作った  「作った」の記録画面へ -->
       <button type="button" class="btn btn-outline" @click="onCooked">この料理を作った</button>
