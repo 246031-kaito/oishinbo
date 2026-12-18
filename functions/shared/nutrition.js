@@ -91,8 +91,8 @@ function ratios(sum, target) {
   
   for(const key of NUTRIENTS){
    if(target[key] === 0){
-    //targetが0の場合null
-    ratios[key] = null;
+    //targetが0の場合0を返す
+    ratios[key] = 0;
    } else {
     //項目ごとにsum / target * 100をし整数に丸める
     ratios[key] = Math.round(sum[key] / target[key] * 100);
@@ -178,7 +178,7 @@ function score(ratios) {
     if(result === "low"){
       point -= (80 - ratio) * 1.25;
     }else if(result === "high"){
-      if(key === "solt"){
+      if(key === "salt"){
         point -= (ratio - 100) * 1.25;
       }else{
         point -= (ratio - 120) * 1.25;
