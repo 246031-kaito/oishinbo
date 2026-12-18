@@ -1,16 +1,17 @@
 /**
-- F07 saveRecipe.js — レシピの投稿
-- 内部設計書 Ver.1.12「F07 saveRecipe.js」のひな形。中身はシートの「処理内容詳細」を見て書く。
+ * F07 saveRecipe.js — レシピの投稿
+ * 内部設計書 Ver.1.12「F07 saveRecipe.js」のひな形。中身はシートの「処理内容詳細」を見て書く。
  *
-- 処理概要：レシピの新規保存・下書き・編集・削除。成分表と g 換算表から1人前の栄養素・材料費を計算し、アレルゲンと栄養タグを付け、NGワードを確認する。公開範囲に合わせて検索用データを作る。写真は画面が一時フォルダ（tmp）に送ったものを、保存に成功したときだけ正式な場所に移す。画面：13 レシピ投稿・04 レシピ詳細。
+ * 処理概要：レシピの新規保存・下書き・編集・削除。成分表と g 換算表から1人前の栄養素・材料費を計算し、アレルゲンと栄養タグを付け、NGワードを確認する。公開範囲に合わせて検索用データを作る。写真は画面が一時フォルダ（tmp）に送ったものを、保存に成功したときだけ正式な場所に移す。画面：13 レシピ投稿・04 レシピ詳細。
  *
-- 使うシート：L01 admin.js、L02 auth.js、L03 http.js、K02 nutrition.js
-- 使われているシート：P10 RecipeDetailView.vue、P18 RecipePostView.vue
-- 利用するモジュール（実装するときに import する）：../lib/admin.js, ../lib/auth.js, ../lib/http.js, ../shared/nutrition.js, ../shared/data/foods.json・gram.json・allergens.json・prices.json, ../data/ngWords.json
--   （JSON は  import foods from '../shared/data/foods.json' with { type: 'json' };  のように with を付けて読む）
-- 実行環境：Cloud Functions for Firebase（2nd gen・Node.js 22・asia-northeast1）。入口は functions/index.js（L03 wrap で包む）
+ * 使うシート：L01 admin.js、L02 auth.js、L03 http.js、K02 nutrition.js
+ * 使われているシート：P10 RecipeDetailView.vue、P18 RecipePostView.vue
+ * 利用するモジュール（実装するときに import する）：../lib/admin.js, ../lib/auth.js, ../lib/http.js, ../shared/nutrition.js, ../shared/data/foods.json・gram.json・allergens.json・prices.json, ../data/ngWords.json
+ *   （JSON は  import foods from '../shared/data/foods.json' with { type: 'json' };  のように with を付けて読む）
+ * 実行環境：Cloud Functions for Firebase（2nd gen・Node.js 22・asia-northeast1）。入口は functions/index.js（L03 wrap で包む）
  */
 
+import { getDownloadURL } from 'firebase-admin/storage';
 import { db, bucket, FieldValue } from '../lib/admin.js';
 import { ApiError, finishRequest, log } from '../lib/http.js';
 import foods from '../shared/data/foods.json' with { type: 'json' };
@@ -44,7 +45,6 @@ function hasNgWord(...texts) {
   return ngList.some((w) => w && text.includes(String(w).toLowerCase()));
 }
 
-//
 function toGrams(food, amount, unit) {
   const num = Number(amount);
   if (!Number.isFinite(num) || num <= 0) {
@@ -72,13 +72,13 @@ function toGrams(food, amount, unit) {
     return num * volMl * gPerMl;
   }
 
-  // 4. approx にあれば その g
+  //4.approx にあれば その g
   const approxGram = grams?.approx?.[unit];
   if (typeof approxGram === 'number' && Number.isFinite(approxGram) && approxGram >= 0) {
     return approxGram;
   }
 
-  // 5. どれでもなければエラー
+  //5.どれでもなければエラー
   throw new ApiError(400, '11.E03', { fields: { ingredients: '11.E03' } });
 }
 
@@ -98,7 +98,6 @@ function getAllergensByFood(food) {
   return result;
 }
 
-//改善点
 function calcMetrics(ingredients = [], servings = 1, { draft = false } = {}) {
   const sum = Object.fromEntries(NUTRIENTS.map((k) => [k, 0]));
   let totalCost = 0;
@@ -179,7 +178,7 @@ function validateInput(recipe, draft) {
   }
 }
 
-//tmpから正式なパスへコピー(失敗には500,E99,tmpは残す)
+//tmpから正式なパスへコピー（失敗には500 E99tmpは残す）
 async function movePhoto(path, uid, recipeId, oldOfficial, copied, tmpFiles) {
   if (!path) return null;
   if (typeof path !== 'string' || path.includes('..')) throw new ApiError(400, '11.E01');
@@ -241,6 +240,7 @@ async function handleSave(body, ctx, existingDoc) {
   const tmpFiles = [];
   const imagePaths = [];
   const steps = [];
+  let photoUrl = null;
 
   try {
     for (const p of (recipe.imagePaths || []).slice(0, 5)) {
@@ -252,15 +252,28 @@ async function handleSave(body, ctx, existingDoc) {
       const photo = s?.photo ? await movePhoto(s.photo, ctx.uid, recipeId, oldOfficial, copied, tmpFiles) : null;
       steps.push({ text: (s?.text || '').trim(), ...(photo ? { photo } : {}) });
     }
+
+    if (imagePaths[0]) {
+      photoUrl = await getDownloadURL(bucket().file(imagePaths[0]));
+    }
   } catch (e) {
     await Promise.allSettled(copied.map((f) => f.delete({ ignoreNotFound: true })));
     throw e instanceof ApiError ? e : new ApiError(500, 'E99');
   }
 
+  const authorName =
+    ctx?.displayName ??
+    ctx?.name ??
+    ctx?.authorName ??
+    recipe?.authorName ??
+    prev?.authorName ??
+    null;
+
   const visibility = VISIBILITIES.includes(recipe.visibility) ? recipe.visibility : 'household';
   const docData = {
     title: recipe.title.trim(),
     imagePaths,
+    photoUrl,
     time: Number(recipe.time) || 0,
     servings,
     description: (recipe.description || '').trim(),
@@ -276,6 +289,7 @@ async function handleSave(body, ctx, existingDoc) {
     visibility,
     householdId: ctx.householdId || null,
     authorUid: ctx.uid,
+    authorName,
     ...metrics,
     draft,
     hidden: prev?.hidden ?? false,
@@ -309,6 +323,7 @@ async function handleSave(body, ctx, existingDoc) {
       time: docData.time, cost: docData.cost, tags: docData.tags,
       allergens: docData.allergens, nutrients: docData.nutrients,
       imagePath: imagePaths[0] || null,
+      photoUrl,
     };
     if (visibility === 'public') {
       batch.set(pubIdx, idxData);
@@ -328,7 +343,7 @@ async function handleSave(body, ctx, existingDoc) {
     throw new ApiError(500, 'E99');
   }
 
-  //成功後に tmp と外れた古い正式画像を掃除
+  //成功後にtmpと外れた古い正式画像を掃除
   const activeSet = new Set([...imagePaths, ...steps.map((s) => s.photo).filter(Boolean)]);
   const b = bucket();
   const staleDeletes = [...oldOfficial]
@@ -376,12 +391,12 @@ async function handleDelete(body, ctx, existingDoc) {
 }
 
 /**
-- action（save・delete）で分ける
-- @param {Object} body 画面から送られた JSON（requestId は L03 wrap が確かめ済み）
-- @param {Object} ctx L03 wrap が作る（uid・householdId・member・isHost・isAdmin・deadline・requestId）
-- @returns {Promise<Object>} 画面に返す値（{ ok: true, data: 返す値 } になる）
-- try - catch：写真のコピーに失敗 → 500（E99）。tmp はそのまま残す（画面は答えが決まった失敗のときだけ消す。残っても F10 が消す）
-- 処理内容詳細：内部設計書 Ver.1.12「F07 saveRecipe.js」
+ * action（save・delete）で分ける
+ * @param {Object} body 画面から送られた JSON（requestId は L03 wrap が確かめ済み）
+ * @param {Object} ctx L03 wrap が作る（uid・householdId・member・isHost・isAdmin・deadline・requestId）
+ * @returns {Promise<Object>} 画面に返す値（{ ok: true, data: 返す値 } になる）
+ * try - catch：写真のコピーに失敗 → 500（E99）。tmp はそのまま残す（画面は答えが決まった失敗のときだけ消す。残っても F10 が消す）
+ * 処理内容詳細：内部設計書 Ver.1.12「F07 saveRecipe.js」
  */
 export async function handler(body, ctx) {
   // ログインの確認は L03 wrap が済ませている（ctx.uid・ctx.householdId・ctx.member・ctx.isHost・ctx.isAdmin）
