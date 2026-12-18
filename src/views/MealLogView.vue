@@ -80,7 +80,30 @@ onMounted(async () => {
 
   // TODO ここで画面に出すデータを読む（読んだら ref の .value に入れると、表示が変わる）
   //      その日の記録を読む関数（load など）を作ったら、ここで呼ぶ
+  await load();
 });
+
+//その日の食事を監視する関数
+async function load() {
+  if(stopWatchMeals){ //アクティブな監視があるか確認
+    stopWatchMeals();//監視を止めるための関数呼び出し
+    stopWatchMeals = null;//変数をnullにして未監視状態にする
+  }
+
+  const householdId = store.user?.householdId;
+  if(!householdId) return;//世帯IDを取り出し、空なら終了
+
+  //Firestuoreへのクエリを作成
+  const q = query(
+    collection(db, 'households', householdId, 'meals'),
+    where('deta', '==', date.value)
+  );
+
+  //qのデータを監視させる
+  stopWatchMeals = watchFirestore(q, (snap) =>{
+    meals.value = snap.docs.map((d) => ({id: d.id, ...d.data() }));
+  });
+}
 
 // ---- ボタンを押したときの動き（関数）
 /**
