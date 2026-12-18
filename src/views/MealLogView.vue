@@ -99,7 +99,6 @@ function getRecordTag(meal){
   return ''; //上記のどれでもない場合
 }
 
-
 // ---- 画面を開いたときの処理
 onMounted(async () => {
   // 1. watchFirestore(meals where date == date) で meals を最新にする。
