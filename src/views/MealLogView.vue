@@ -46,6 +46,12 @@ const meals = ref([]);
 /** calendar @type {CalendarPopup} */
 const calendar = ref(null);
 
+/** 「だれの」に出す家族（ホストは家族全員、ほかの人は自分だけ） @type {Array<Object>} */
+const memberOptions = ref([]);
+
+/** いつものメニュー（households/{id}/myMenus） @type {Array<Object>} */
+const myMenus = ref([]);
+
 /** 家族の今日の記録 に並べるデータ（今は見本が1つだけ入っている）。表示するデータ：meals[] */
 const familyLogTableList = ref(['家族の今日の記録（見本）']);
 
@@ -60,7 +66,7 @@ onMounted(async () => {
     :members.filter((m) => m.id === store.me?.id);
 
   //誰の、どの食事の初期値
-  form.whoSelect = store.me?.is ?? '';
+  form.whoSelect = store.me?.id ?? '';
   form.mealSelect = dateJst.mealTypeByTime(new Date());
 
   //ログイン中のアカウントの世帯IDを取り出す
@@ -73,7 +79,7 @@ onMounted(async () => {
   }
 
   // TODO ここで画面に出すデータを読む（読んだら ref の .value に入れると、表示が変わる）
-  await load();
+  //      その日の記録を読む関数（load など）を作ったら、ここで呼ぶ
 });
 
 // ---- ボタンを押したときの動き（関数）

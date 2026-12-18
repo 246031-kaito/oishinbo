@@ -18,12 +18,14 @@ import { usePage } from '@/composables/usePage.js';          // 画面の共通�
 import { store } from '@/services/appStore.js';            // ログイン中の人・世帯・家族（store.isHost など）
 import * as nutrition from '@shared/nutrition.js';          // 計算（画面とサーバーで同じもの）
 import FormField from '@/components/FormField.vue';         // 入力欄の枠（見出し・エラー）
+import { useAddToMenu } from '@/composables/useAddToMenu.js'; // 「献立に追加」（F05 menuAction の addToMenu）
 // Firestore を直接読むときは、次の2行の // を外して、使う関数を { } に書く（ガイドの「Firestore を読む」）
 // import { db } from '@/services/firebaseClient.js';
 // import { doc, collection, query, where, orderBy, getDoc, getDocs } from 'firebase/firestore';
 
 // usePage() で使えるもの：message・messageType・errors・busy・showError・showInfo・clearMessage・setErrors・toast・confirm・submit・call・watchFirestore・go・params（使うものを { } に足す）
-const { message, messageType, errors, busy, submit } = usePage();
+const { message, messageType, errors, busy, submit, confirm, toast, go } = usePage();
+const { addToMenu } = useAddToMenu({ submit, confirm, toast, go });
 
 // ---- 画面のデータ（ここを変えると、画面の表示も自動で変わる）
 /** 入力欄の値。テンプレートの v-model で入力欄とつながる */
@@ -102,24 +104,14 @@ async function onFavorite(recipeId) {
 
 /**
  * ＋献立に追加（ホスト）
- * @param {string} recipeId
+ * @param {{ id: string, category: string, title?: string }} recipe 検索用データの1件（searchIndex に id を足したもの）
  */
-async function onAddToMenu(recipeId) {
-  // 1. submit("menuAction", { action: "addToMenu", date: 今日, mealType: "dinner", 
-  //    category, newRecipeId })。
+async function onAddToMenu(recipe) {
+  // 1. 今日の夕食の同じ区分の料理と入れ替える（あれば 07.W02 で確認）。submit("menuAction", { action: "addToMenu", 
+  //    date: 今日, mealType: "dinner", category, newRecipeId })。
   // 2. 06.I03 を出して #/home へ。
-
-  // ▼ サーバーの API「menuAction」を呼ぶ（送る項目は内部設計書「API入出力項目」の menuAction）
-  //   submit は受付番号を付けて送り、時間切れでも二重に処理されない。失敗したらメッセージを出して null を返す
-  const result = await submit('menuAction', {
-    action: 'addToMenu',
-    // date: 今日: ,  ← 送る値を入れる
-    mealType: 'dinner',
-    // category: form.categoryFilter,  ← API入出力項目で値の形を確かめて // を外す
-    // newRecipeId: ,  ← 送る値を入れる
-  });
-  if (!result) return; // 失敗したとき（メッセージはもう出ている）
-  // TODO 成功したとき：result を使って画面のデータを変える
+  // ▼ 中身は共通部品 useAddToMenu（レシピ詳細と同じ動き）
+  await addToMenu(recipe);
 }
 </script>
 
@@ -217,8 +209,8 @@ async function onAddToMenu(recipeId) {
       </div>
 
       <!-- No.12 addToMenuButton：献立に追加  検索結果のカードごと。今日の夕食の同じ区分の料理と入れ替える（ホストのみ） -->
-      <!-- TODO recipeId に渡す値を入れる -->
-      <button type="button" class="btn btn-outline" :disabled="busy" @click="onAddToMenu(null)">献立に追加</button>
+      <!-- TODO recipe に渡す値を入れる（検索結果のカードの v-for の中に移し、row を渡す。row は { id, category, title } を持つこと） -->
+      <button v-if="store.isHost" type="button" class="btn btn-outline" :disabled="busy" @click="onAddToMenu(null)">献立に追加</button>
     </section>
   </div>
 </template>
