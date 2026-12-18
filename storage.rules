@@ -1,7 +1,30 @@
 rules_version = '2';
+// 内部設計書 Ver.1.12「データ構成」「データ項目定義 5.2 Storage」「権限マトリクス 6.1」
+//   recipeImages/{uid}/tmp/{uuid}.jpg       ：保存前の写真。画面から本人だけが書ける（10MB まで・画像だけ）。24時間で F10 が消す
+//   recipeImages/{uid}/{recipeId}/{name}.jpg：保存したレシピの写真。F07 saveRecipe（Admin SDK）だけが書く
+//   読むのは、どちらもログインした人。ほかの場所は、すべて断る
 service firebase.storage {
   match /b/{bucket}/o {
-    // 内部設計書「権限マトリクス」の Storage を見て書く。書き終わるまでは、すべて断る
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    // 保存前の写真（P18 レシピ投稿が uploadBytes する）
+    match /recipeImages/{uid}/tmp/{fileName} {
+      allow read: if signedIn();
+      allow create, update: if signedIn()
+        && request.auth.uid == uid
+        && request.resource.size <= 10 * 1024 * 1024
+        && request.resource.contentType.matches('image/.*');
+      allow delete: if signedIn() && request.auth.uid == uid;
+    }
+
+    // 保存したレシピの写真（F07 が tmp からコピーする。画面からは書けない）
+    match /recipeImages/{uid}/{recipeId}/{fileName} {
+      allow read: if signedIn();
+      allow write: if false;
+    }
+
     match /{allPaths=**} {
       allow read, write: if false;
     }
