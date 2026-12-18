@@ -141,8 +141,10 @@ function onDialogClose() {
       <!-- No.8 joinButton：世帯参加画面へ -->
       <button type="button" class="btn btn-outline btn-block" @click="go('/join')">世帯参加でつづける</button>
 
-      <!-- No.9 registerLink：会員登録画面へ -->
-      <button type="button" class="btn btn-link" @click="go('/signup')">無料で新規登録</button>
+      <!-- No.9 registerLink：会員登録画面へ（p.text-center で真ん中に置く。.stack の中のボタンは左に寄るため） -->
+      <p class="text-center">
+        <button type="button" class="btn btn-link" @click="go('/signup')">無料で新規登録</button>
+      </p>
     </form>
 
     <!-- P02 のダイアログ（dialogMode が null でないときだけ出る） -->
