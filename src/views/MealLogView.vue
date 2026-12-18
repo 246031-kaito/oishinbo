@@ -13,7 +13,7 @@
 -->
 <script setup>
 // ---- 使う部品を読み込む（import）
-import { ref, reactive, onMounted } from 'vue';
+import { ref, reactive, onMounted, computed } from 'vue';
 import { usePage } from '@/composables/usePage.js';          // 画面の共通処理（メッセージ・エラー・API・画面の移動）
 import { store } from '@/services/appStore.js';            // ログイン中の人・世帯・家族（store.isHost など）
 import PublicData from '@/services/publicData.js';          // 公開データ（食品など）
@@ -52,8 +52,53 @@ const memberOptions = ref([]);
 /** いつものメニュー（households/{id}/myMenus） @type {Array<Object>} */
 const myMenus = ref([]);
 
+/** 固定リスト */
+const TABLE_MEAL_TYPE = [
+  {value:'breakfast', label:'朝食'},
+  {value:'lunch', label:'昼食'},
+  {value:'dinner', label:'夕食'},
+];
+
 /** 家族の今日の記録 に並べるデータ（今は見本が1つだけ入っている）。表示するデータ：meals[] */
-const familyLogTableList = ref(['家族の今日の記録（見本）']);
+//computedで自動で表データを作成
+const familyLogTableList = computed(() =>{
+  //storeから家族一覧を取り出す
+  const members = store.members ?? [];
+  //家族1人につき表を1行追加する
+  return members.map((member) => ({
+    member, //誰の行か
+    cells: TABLE_MEAL_TYPE.map((mt) => ({ //その行に朝昼夕食の3マスの配列を作る
+      //どの食事か入れる
+      mealType: mt.value,
+      label: mt.label,
+      //meals.valueからmemberIdとmealTypeが一致するデータを探す
+      meal: meals.value.find(
+        (m) => m.memberId === member.id && m.mealType === mt.value
+      ) ?? null,
+    })),
+  }));
+});
+
+//familyLogTabListが更新されると「あと〇つ」を自動で更新
+const missingCount = computed(() => {
+  //表の行を数えて数を足していく
+  return familyLogTableList.value.reduce(
+    //mealが未入力のものの個数をsumに足す
+    (sum, row) => sum + row.cells.filter((cell) => !cell.meal).length,
+    0
+  );
+});
+
+//記録の種類の印（推定値・ざっくり・自動・後で計算）
+function getRecordTag(meal){
+  if(!meal) return ''; //記録がない場合空文字
+  if(meal.pennding) return '後で計算'; //AI推定に失敗した場合
+  if(meal.kind === 'lunchAuto') return '自動'; //給食の場合
+  if(meal.kind === 'eatOut' || meal.kind === 'quick') return 'ざっくり'; //外食・コンビニの場合
+  if(meal.kind === 'name' || meal.estimated) return '推定値'; //品名からAIが推定した場合
+  return ''; //上記のどれでもない場合
+}
+
 
 // ---- 画面を開いたときの処理
 onMounted(async () => {
@@ -79,7 +124,6 @@ onMounted(async () => {
   }
 
   // TODO ここで画面に出すデータを読む（読んだら ref の .value に入れると、表示が変わる）
-  //      その日の記録を読む関数（load など）を作ったら、ここで呼ぶ
   await load();
 });
 
