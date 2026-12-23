@@ -40,8 +40,8 @@ let MEAL_SHARE = {breakfast: 0.25, lunch: 0.35, dinner: 0.4};
 function scale(per1, ratio) {
   const result = {};
   NUTRIENTS.forEach(key => {
-    //NUTRITIONの8項目にratioを掛け、小数第1位未満を切り捨てる
-    result[key] = Math.round(per1[key] * ratio * 10) / 10;
+    //NUTRITIONの8項目にratioを掛け、小数第1位に丸める
+    result[key] = Math.round((per1?.[key] ?? 0) * ( ratio ?? 0) * 10) / 10;
   });
   return result;
 }
@@ -70,7 +70,7 @@ function sumDay(meals) {
 
     //8項目をそれぞれ足す
     for(const key of NUTRIENTS){
-      total[key] += meal.nutrients[key];
+      total[key] += meal.nutrients?.[key] ?? 0;
     }
   }
 
@@ -89,13 +89,14 @@ function ratios(sum, target) {
   //8項目の割合を保存
   const ratios = {};
   
-  for(const key of NUTRIENTS){
-   if(target[key] === 0){
+  for(const key of NUTRIENTS) { 
+    const t = target?.[key];
+   if(!t){
     //targetが0の場合0を返す
-    ratios[key] = 0;
+    ratios[key] = null;
    } else {
     //項目ごとにsum / target * 100をし整数に丸める
-    ratios[key] = Math.round(sum[key] / target[key] * 100);
+    ratios[key] = Math.round(((sum?.[key] ?? 0) / t) * 100);
    }
   }
 
@@ -126,19 +127,19 @@ return "ok";
 */
 function judge(key, ratio) {
   //keyがsaltか判定
-  if(key === "salt"){
+  if(key === "salt") {
     //ratioが100を超えている
-    if(ratio > 100){
+    if(ratio > 100) {
       return "high"
     }
     return "ok";
   }
   //ratioが80未満
-  if(ratio < 80){
+  if(ratio < RANGE.low) {
     return "low";
   }
   //ratioが120を超える
-  if(ratio > 120){
+  if(ratio > RANGE.high) {
     return "high";
   }
   return "ok";
@@ -163,11 +164,17 @@ function judge(key, ratio) {
 function score(ratios) {
   //1.合計点をtotalに保存
   let total = 0;
+  let count = 0;
 
-  for(const key of NUTRIENTS){
+  for(const key of NUTRIENTS) {
     //2.栄養を1つずつ取り出す
-    const ratio = ratios[key];
+    const ratio = ratios?.[key];
     
+    //割合が null / 未設定の項目は評価対象外で飛ばす
+    if(ratio == null){
+      continue;
+    }
+
     //3.過不足を判定
     const result = judge(key, ratio);
 
@@ -187,10 +194,15 @@ function score(ratios) {
 
     //5.最低点を0に設定
     total += Math.max(0, point);
+    count++;
+  }
+
+  if(count === 0){
+    return 0;
   }
 
   //6.平均点を返す
-  return Math.round(total / NUTRIENTS.length);
+  return Math.round(total / count);
 }
 
 /**
@@ -213,29 +225,36 @@ target × MEAL_SHARE[その食事]
 7.補完したことを記録して結果を返す
 */
 function fillMissing(sum, missingMeals, target) {
+  const nextSum = {...sum};
+  const missing = missingMeals ?? [];
+
   //1.記録済みの食事数を確認
-  const recomendedMeals = 3 - missingMeals.length;
+  const recomendedMeals = 3 - missing.length;
 
   //2.未記録の食事数が1食だけなら栄養素を補完
-  if(recomendedMeals < 2 || missingMeals.length !== 1){
-    return{sum, provisional: false};
+  if(recomendedMeals < 2 || missing.length!== 1 || !target){
+    return{sum: nextSum, provisional: false};
   }
 
   //3.未記録の食事名を取得
-  const meal = missingMeals[0];
+  const meal = missing[0];
 
   //4.食事ごとの割合を取得
   const share = MEAL_SHARE[meal];
 
+  if(share == null){
+    return {sum: nextSum, provisional: false};
+  }
+
   //5.8項目の栄養素を推定して合計に加算
   for(const key of NUTRIENTS){
-    sum[key] += target[key] * share;
+    nextSum[key] = (nextSum[key] ?? 0) + (target?.[key] ?? 0) * share;
   }
 
   //7.補完したことを記録して結果を返す
   return{
-    sum,
-    provisional:true
+    sum: nextSum,
+    provisional: true,
   };
 }
 
@@ -253,23 +272,18 @@ function coverage(per1, lacking) {
   let totalLacking = 0;
 
   //不足している項目を取り出す
-  for(const key of Object.keys(lacking)){
-    //不足量を取得
-    const amount = lacking[key];
-    //不足していなければスキップ
-    if(amount <= 0) continue;
+  for(const key of Object.keys(lacking ?? {})){
+      //不足量を取得
+      const amount = lacking[key];
+      //不足していなければスキップ
+      if(amount == null || amount <= 0) continue;
 
-    const ratio = Math.min(
-      //補完率を計算,per1 / lacking
-      (per1[key] ?? 0) / amount,
-      //最大を１に制限
-      1
-    );
+      const ratio = Math.min((per1?.[key] ?? 0) / amount, 1)
 
-    //重みをつけて合計
-    weightedTotal += ratio * amount;
-    //不足量を合計
-    totalLacking += amount;
+      //重みをつけて合計
+     weightedTotal += ratio * amount;
+      //不足量を合計
+      totalLacking += amount;
   }
 
     //不足していなければ0を返す
